@@ -21,7 +21,7 @@ export async function send(request: MDRequest): Promise<MDResponse> {
         // extension.Footnote,
         // emoji.Emoji,
         // extension.Typographer,
-        // &mermaid.Extender{RenderMode: mermaid.RenderModeClient}, // TODO: not working
+        // &mermaid.Extender{RenderMode: mermaid.RenderModeClient},
         // highlighting.NewHighlighting(highlighting.WithStyle("catppuccin-mocha")),
         // mathml.MathML(),
         // &toc.Extender{},
