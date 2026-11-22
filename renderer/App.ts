@@ -336,6 +336,7 @@ const panelkaFactory = (
     frame.push_history_entry?.(he);
   }).catch((e: Error) => {
     notification("error", "Could not perform request", {id, error: e});
+    frame.performError?.(e.message);
   });
   const tab_cleanups: (() => void)[] = [];
   // Layout fires "tab" right after the factory returns, before any "show"/"destroy"
