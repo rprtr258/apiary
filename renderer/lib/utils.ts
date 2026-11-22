@@ -15,28 +15,17 @@ function formatResponse(response: string): string {
   return JSON.stringify(value, null, 2);
 }
 
-function parsesAsJSON(value: string): boolean {
-  try {
-    JSON.parse(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function transform(body: string, query: string): Promise<Result<string>> {
   if (query === "") {
     return ok(formatResponse(body));
   }
 
-  // Bodies are often not JSON at all (plain-text HTTP/redis responses)
-  // jq only applies to single document or JSONL stream,
-  // anything else is shown as-is instead of erroring.
-  if (!parsesAsJSON(body) && !body.split("\n").filter(line => line.trim().length > 0).every(parsesAsJSON)) {
+  const res = await try_(() => jq(body, query));
+  // Only distinguish a failing filter from a non-JSON body on the error path.
+  // jq itself recognizes document boundaries, including multiline streams.
+  if (res.kind === "err" && (await try_(() => jq(body, "empty"))).kind === "err") {
     return ok(body);
   }
-
-  const res = await try_(() => jq(body, query));
   return res.map((item: readonly string[]) => item.map(formatResponse).join("\n"));
 };
 

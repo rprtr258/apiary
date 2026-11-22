@@ -6,10 +6,20 @@ import ViewJSON from "../../components/ViewJSON.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
 import {NSplit} from "../../components/layout.ts";
 import {useRequest} from "../../hooks/useRequest.ts";
-import {m, Signal} from "../../lib/utils.ts";
+import {m, signal, Signal} from "../../lib/utils.ts";
 import {columnFrame} from "../frames.ts";
+import {css, setClass} from "../../lib/styles.ts";
+
+// Active autosend toggle: accent border marks the mode; the quiet base look
+// means query changes only persist and Send performs manually.
+const autosendActive = css("border-color: var(--accent); background: var(--sel);");
 
 type Request = {kind: t.Kind.JQ} & t.JQRequest;
+
+type ViewState =
+  | {kind: "empty"}
+  | {kind: "response", response: t.JQResponse}
+  | {kind: "error", message: string};
 
 export default function(
   el: HTMLElement,
@@ -21,60 +31,132 @@ export default function(
 ): {
   loaded(r: t.Request): void,
   push_history_entry(he: t.HistoryEntry): void,
+  performError(message: string): void,
   unmount(): void,
 } {
   el.append(NEmpty({description: "Loading request..."}));
 
-  const jqerror: string | undefined = undefined as string | undefined; // TODO: remove type cast, fill sometimes with error
-  const el_send = NButton({ // TODO: autosend
+  const requestHook = useRequest<t.JQRequest>({initialRequest: {query: "", json: ""}, on: {update: on.update}});
+  let pendingQuery: string | undefined;
+  let sending = false;
+  let unmounted = false;
+  const el_send = NButton({
     primary: true,
-    on: {click: on.send},
+    on: {click: perform},
     disabled: true,
   }, "Send");
-  const requestHook = useRequest<t.JQRequest>({initialRequest: {
-    query: "",
-    json: "",
-  }, on: {update: on.update}});
+  const el_autosend = NButton({
+    on: {click: () => {
+      const autosend = !(requestHook.requestSignal.value.autosend ?? false);
+      if (!autosend)
+        pendingQuery = undefined;
+      update_request({autosend});
+    }},
+  }, "autosend");
+  function renderAutosend(): void {
+    setClass(el_autosend.el, requestHook.requestSignal.value.autosend ?? false, autosendActive);
+  }
   const el_query_input = NInput({
     placeholder: "JQ query",
-    status: jqerror !== undefined ? "error" : "success",
     value: "",
-    on: {update: (query: string) => update_request({query})},
-  }).el;
-  function update_request(patch: Partial<t.JQRequest>): void {
-    el_send.disabled = true;
-    requestHook.update(patch).finally(() => {
-      el_send.disabled = false;
-    }).catch(() => {
-      el_query_input.value = requestHook.requestSignal.value.query;
-      // TODO: json editor not re-synced (EditorJSON exposes no update API)
-    });
+    on: {update: (query: string) => {
+      if (query === requestHook.requestSignal.value.query)
+        return;
+      if (requestHook.requestSignal.value.autosend ?? false)
+        pendingQuery = query;
+      update_request({query});
+    }},
+  });
+
+  function syncSend(): void {
+    el_send.disabled = sending || requestHook.loadingSignal.value;
+  }
+
+  async function perform(): Promise<void> {
+    if (unmounted || sending || requestHook.loadingSignal.value)
+      return;
+    pendingQuery = undefined;
+    sending = true;
+    syncSend();
+    try {
+      await on.send();
+    } finally {
+      sending = false;
+      syncSend();
+      await flushAutosend();
+    }
+  }
+
+  async function flushAutosend(): Promise<void> {
+    if (pendingQuery === undefined || unmounted || sending || requestHook.loadingSignal.value)
+      return;
+    const request = requestHook.requestSignal.value;
+    if (!(request.autosend ?? false) || request.query !== pendingQuery) {
+      pendingQuery = undefined;
+      return;
+    }
+    await perform();
+  }
+
+  async function update_request(patch: Partial<t.JQRequest>): Promise<void> {
+    const persist = requestHook.update(patch);
+    syncSend();
+    renderAutosend();
+    try {
+      await persist;
+    } catch {
+      el_query_input.el.value = requestHook.requestSignal.value.query;
+      renderAutosend();
+    } finally {
+      syncSend();
+    }
+    await flushAutosend();
   }
 
   const el_empty_response = NEmpty({description: "Send request to see the response."});
   const el_response = m("div", {class: "h100"}, el_empty_response);
   const el_view_response_body = ViewJSON("");
   const unmounts: (() => void)[] = [() => el_view_response_body.unmount()];
-  function update_response(response: t.JQResponse): void {
-    if (jqerror !== undefined) {
-      el_response.replaceChildren(m("div", {style: {position: "fixed", color: "var(--err)", bottom: "3em"}}, jqerror));
-      return;
+  const view = signal<ViewState>({kind: "empty"});
+  unmounts.push(view.sub(function*() {
+    while (true) {
+      const v = yield;
+      el_query_input.setStatus(v.kind === "error" ? "error" : "success");
+      switch (v.kind) {
+      case "empty":
+        el_response.replaceChildren(el_empty_response);
+        break;
+      case "response":
+        el_response.replaceChildren(el_view_response_body.el);
+        el_view_response_body.update(v.response.response.join("\n"));
+        break;
+      case "error":
+        el_response.replaceChildren(m("div", {class: "h100", style: {
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "8px",
+          color: "var(--err)",
+          whiteSpace: "pre-wrap",
+          overflow: "auto",
+        }}, v.message));
+        break;
+      }
     }
-
-    el_response.replaceChildren(el_view_response_body.el);
-    el_view_response_body.update(response.response.join("\n"));
-  }
+  }()));
 
   const el_input_group = NInputGroup({style: {
     display: "grid",
-    gridTemplateColumns: "11fr 1fr",
-  }}, el_query_input, el_send.el);
+    gridTemplateColumns: "1fr auto auto",
+    columnGap: "4px",
+  }}, el_query_input.el, el_send.el, el_autosend.el);
 
   return {
     loaded: (r: t.Request) => {
       const request = r as Request;
       requestHook.requestSignal.value = request;
-      el_query_input.value = request.query;
+      renderAutosend();
+      el_query_input.el.value = request.query;
 
       const {el: el_editor_json, destroy} = EditorJSON({
         class: "h100",
@@ -89,9 +171,14 @@ export default function(
       el_send.disabled = false;
     },
     push_history_entry(he) {
-      update_response(he.response as t.JQResponse);
+      view.value = {kind: "response", response: he.response as t.JQResponse};
+    },
+    performError(message) {
+      view.value = {kind: "error", message};
     },
     unmount() {
+      unmounted = true;
+      pendingQuery = undefined;
       for (const unmount of unmounts) {
         unmount();
       }

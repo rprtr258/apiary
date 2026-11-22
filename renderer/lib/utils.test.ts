@@ -241,6 +241,21 @@ describe("transform", () => {
     expect(res.kind === "ok" ? res.value : null).toBe("1\n2");
   });
 
+  test("applies the query to whitespace-separated multiline documents", async () => {
+    const res = await transform(`{"a": 1} {
+  "a": 2
+}`, ".a");
+    expect(res.kind).toBe("ok");
+    expect(res.value).toBe("1\n2");
+  });
+
+  test("reports query errors for multiline streams", async () => {
+    const res = await transform(`{"a": 1} {
+  "a": 2
+}`, "badfilter");
+    expect(res.kind).toBe("err");
+  });
+
   test("applies the query to a single document", async () => {
     const res = await transform("{\"a\": {\"b\": 3}}", ".a.b");
     expect(res.kind).toBe("ok");
