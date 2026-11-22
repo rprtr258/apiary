@@ -1,8 +1,10 @@
 import jqWasm from "jq-wasm";
 
 export async function jq(json: string, query: string): Promise<string[]> {
-  const result = await jqWasm.raw(json, query, ["-r"]);
-  if (result.exitCode !== 0) {
+  // Compact JSON keeps each result on one line without losing string types.
+  const result = await jqWasm.raw(json, query, ["-c"]);
+  // jq can exit successfully after an error on an earlier input document.
+  if (result.exitCode !== 0 || /^jq: error \(at /m.test(result.stderr)) {
     throw new Error(`jq error: ${result.stderr}`);
   }
 

@@ -15,7 +15,7 @@
 // Requires the go toolchain (skipped with a warning when absent, e.g. in CI
 // without Go; the runtime loader fails with a clear message instead).
 import {spawnSync} from "node:child_process";
-import {copyFileSync, existsSync, mkdirSync} from "node:fs";
+import {chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import path from "node:path";
 import {ensureVitessShim, run, root, wasmModuleDir} from "./redissql-wasm.ts";
 
@@ -37,12 +37,17 @@ function main() {
     env: {...process.env, GOOS: "js", GOARCH: "wasm"},
   });
 
-  const goroot = run("go", ["env", "GOROOT"]).trim();
+  const goroot = run("go", ["env", "GOROOT"], {cwd: wasmModuleDir}).trim();
   const wasmExec = path.join(goroot, "lib", "wasm", "wasm_exec.js");
   if (!existsSync(wasmExec)) {
     throw new Error(`wasm_exec.js not found at ${wasmExec}`);
   }
-  copyFileSync(wasmExec, path.join(outDir, "redissql-wasm-exec.js"));
+  const wasmExecOut = path.join(outDir, "redissql-wasm-exec.js");
+  // Previous builds may have inherited the Go module cache's read-only mode.
+  if (existsSync(wasmExecOut)) {
+    chmodSync(wasmExecOut, 0o644);
+  }
+  writeFileSync(wasmExecOut, readFileSync(wasmExec));
 
   console.log("redissql.wasm built");
 }

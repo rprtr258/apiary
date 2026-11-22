@@ -21,12 +21,12 @@ function main() {
 
   ensureVitessShim(false);
 
-  const goroot = run("go", ["env", "GOROOT"]).trim();
+  const goroot = run("go", ["env", "GOROOT"], {cwd: wasmModuleDir}).trim();
   const wasmExecWrapper = path.join(goroot, "lib", "wasm", "go_js_wasm_exec");
   if (!existsSync(wasmExecWrapper)) {
     throw new Error(`go wasm exec wrapper not found at ${wasmExecWrapper}`);
   }
-  const stdout = run("go", ["test", "-exec", wasmExecWrapper, "./..."], {
+  const stdout = run("go", ["test", "-exec", `bash "${wasmExecWrapper}"`, "./..."], {
     cwd: wasmModuleDir,
     env: {...process.env, GOOS: "js", GOARCH: "wasm"},
   });

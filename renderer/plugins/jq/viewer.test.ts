@@ -31,4 +31,76 @@ describe("RequestJQ", () => {
     expect(updates.length).toBe(1);
     expect(updates[0]).toMatchObject({query: ".bar", json: `{"a": 1}`});
   });
+
+  function setup() {
+    const el = document.createElement("div");
+    const updates: (() => void)[] = [];
+    const send = mock(() => Promise.resolve());
+    const component = RequestJQ(el, signal(true), {
+      update: () => new Promise<void>(resolve => updates.push(resolve)),
+      send,
+    });
+    component.loaded({id: "test-id", path: "", kind: t.Kind.JQ, query: ".", json: "{}", autosend: true});
+    const input = el.querySelector(`input[placeholder="JQ query"]`) as HTMLInputElement;
+    const button = el.querySelector("button") as HTMLButtonElement;
+    const toggle = [...el.querySelectorAll("button")].find(el => el.textContent.includes("autosend")) as HTMLButtonElement;
+    return {el, component, updates, send, button, toggle, edit: (query: string) => {
+      input.value = query;
+      input.dispatchEvent(new Event("input", {bubbles: true}));
+    }};
+  }
+
+  test("coalesces overlapping persists and keeps Send disabled until all settle", async () => {
+    const {component, edit, updates, send, button} = setup();
+    try {
+      edit(".a");
+      edit(".ab");
+      expect(button.disabled).toBe(true);
+      updates[0]();
+      await Bun.sleep(0);
+      expect(button.disabled).toBe(true);
+      expect(send).toHaveBeenCalledTimes(0);
+      updates[1]();
+      await Bun.sleep(0);
+      expect(button.disabled).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      component.unmount();
+    }
+  });
+
+  test("disabling autosend cancels a queued send", async () => {
+    const {component, edit, updates, send, toggle} = setup();
+    try {
+      edit(".a");
+      toggle.click();
+      updates[0]();
+      updates[1]();
+      await Bun.sleep(0);
+      expect(send).toHaveBeenCalledTimes(0);
+    } finally {
+      component.unmount();
+    }
+  });
+
+  test("closing the viewer cancels a queued send", async () => {
+    const {component, edit, updates, send} = setup();
+    edit(".a");
+    component.unmount();
+    updates[0]();
+    await Bun.sleep(0);
+    expect(send).toHaveBeenCalledTimes(0);
+  });
+
+  test("shows perform errors and replaces them with the next response", () => {
+    const {component, el} = setup();
+    try {
+      component.performError("jq failure");
+      expect(el.textContent).toContain("jq failure");
+      component.push_history_entry({kind: t.Kind.JQ, sent_at: new Date(), received_at: new Date(), request: {query: ".", json: "{}"}, response: {response: ["{}"]}});
+      expect(el.textContent).not.toContain("jq failure");
+    } finally {
+      component.unmount();
+    }
+  });
 });
