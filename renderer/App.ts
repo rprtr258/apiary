@@ -1,4 +1,5 @@
-import {ComponentContainer, LayoutConfig, REQUEST_TAB, Tab} from "./layout/types.ts";
+import {LayoutConfig, REQUEST_TAB} from "./layout/types.ts";
+import {ComponentContainer, Tab} from "./layout/manager.ts";
 import * as t from "@/types.ts";
 import {Kinds, Request} from "@/types.ts";
 import {clamp, m, setDisplay, signal} from "./lib/utils.ts";

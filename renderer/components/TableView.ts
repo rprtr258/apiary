@@ -10,7 +10,7 @@ import {NScrollbar, NTabs} from "./layout.ts";
 import TableFilter from "./TableFilter.ts";
 import {NIcon} from "./dataview.ts";
 import {CheckSquareOutlined, ClockCircleOutlined, FieldNumberOutlined, ItalicOutlined, QuestionCircleOutlined} from "./icons.ts";
-import {ComponentContainer} from "../layout/types.ts";
+import {ComponentContainer} from "../layout/manager.ts";
 
 function render(v: t.RowValue): DOMNode {
   switch (true) {

@@ -6,7 +6,8 @@ import {DOMNode, m, signal} from "../lib/utils.ts";
 import {useLocalStorage} from "../lib/localStorage.ts";
 import {css} from "../lib/styles.ts";
 import {changed} from "../plugins/cache.ts";
-import {parseVirtualKey, sourceBadge, sourceChildren, sourceIsLoading, sourceResolve} from "../plugins/source.ts";
+import {parseVirtualKey} from "../plugins/item.ts";
+import {sourceBadge, sourceChildren, sourceIsLoading, sourceResolve} from "../plugins/source.ts";
 import {dropToMove} from "./drop.ts";
 import {showContextMenu} from "./contextMenu.ts";
 

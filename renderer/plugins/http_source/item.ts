@@ -1,6 +1,5 @@
 import * as t from "@/types.ts";
-import {ItemBadge} from "../types.ts";
-import {Item} from "../source.ts";
+import {Item, ItemBadge} from "../item.ts";
 import {createSourceCache, listChildren} from "../cache.ts";
 import {api} from "../../api.ts";
 import {store} from "../../store.ts";
