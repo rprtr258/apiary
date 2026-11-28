@@ -308,7 +308,7 @@ mock.module("../lib/notification.ts", () => ({
 function makeViewer(): HTMLElement {
   const el = document.createElement("div");
   document.body.append(el);
-  RequestTableViewer({element: el, on: () => {}}, {
+  RequestTableViewer({element: el, on: {tab: () => {}, show: () => {}, destroy: () => {}}}, {
     sourceID: "s1",
     tableName: "users",
     tableInfo: {name: "users", rowCount: 2, sizeBytes: 10},

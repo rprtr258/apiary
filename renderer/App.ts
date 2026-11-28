@@ -1,5 +1,5 @@
 import {LayoutConfig, REQUEST_TAB} from "./layout/types.ts";
-import {ComponentContainer, Tab} from "./layout/manager.ts";
+import {Container, Tab} from "./layout/manager.ts";
 import * as t from "@/types.ts";
 import {Kinds, Request} from "@/types.ts";
 import {clamp, m, setDisplay, signal} from "./lib/utils.ts";
@@ -316,7 +316,7 @@ type Panelka = {
 let activeFrameSend: (() => Promise<void>) | undefined;
 
 const panelkaFactory = (
-  container: ComponentContainer,
+  container: Container,
   {id}: StateRequest,
 ): Panelka => {
   const el = container.element;
@@ -331,7 +331,10 @@ const panelkaFactory = (
       frame.push_history_entry?.(he);
   });
   const tab_cleanups: (() => void)[] = [];
-  container.on("tab", (tab: Tab): void => {
+  // Layout fires "tab" right after the factory returns, before any "show"/"destroy"
+  // on this container, so all three can be assigned here rather than nested.
+  let draftStyle_unsub: (() => void) | undefined;
+  container.on.tab = (tab: Tab): void => {
     activeTab = tab;
     for (const modifier of plugin.tabModifiers ?? []) {
       tab_cleanups.push(modifier(tab, {show_request}));
@@ -344,7 +347,7 @@ const panelkaFactory = (
     // programmatic closes (stale-request cleanup, app teardown) keep the record.
     const syncDraftStyle = () => tab.element.classList.toggle(draftTabClass, store.isDraft(id));
     syncDraftStyle();
-    const draftStyle_unsub = store.requestsTree.sub(function*() {
+    draftStyle_unsub = store.requestsTree.sub(function*() {
       while (true) {
         yield;
         syncDraftStyle();
@@ -355,23 +358,21 @@ const panelkaFactory = (
         return;
       store.deleteRequest(id).catch(e => console.error(`Failed to delete draft ${id}`, e));
     });
-
-    container.on("show", () => {
-      store.activeComponentID = id;
-      activeFrameSend = onSend;
-    });
-    container.on("destroy", () => {
-      draftStyle_unsub();
-      for (const cleanup of tab_cleanups)
-        cleanup();
-      frame_unsub();
-      if (store.activeComponentID === id) {
-        store.activeComponentID = null;
-        activeFrameSend = undefined;
-      }
-    });
-
-  });
+  };
+  container.on.show = () => {
+    store.activeComponentID = id;
+    activeFrameSend = onSend;
+  };
+  container.on.destroy = () => {
+    draftStyle_unsub?.();
+    for (const cleanup of tab_cleanups)
+      cleanup();
+    frame_unsub();
+    if (store.activeComponentID === id) {
+      store.activeComponentID = null;
+      activeFrameSend = undefined;
+    }
+  };
   const frame = plugin.frame({
     el,
     show_request,

@@ -1,5 +1,5 @@
 // Hand-rolled layout manager: config/serialization types; the manager
-// contract (ComponentContainer/Tab) lives in manager.ts.
+// contract (Container/Tab) lives in manager.ts.
 
 import {JSONValue} from "@/types.ts";
 
