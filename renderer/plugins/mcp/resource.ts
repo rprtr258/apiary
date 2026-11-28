@@ -1,7 +1,7 @@
 import {EditorState} from "@codemirror/state";
 import {EditorView} from "@codemirror/view";
 import * as t from "@/types.ts";
-import {ComponentContainer} from "../../layout/manager.ts";
+import {Container} from "../../layout/manager.ts";
 import {api} from "../../api.ts";
 import {defaultExtensions} from "../../components/editor.ts";
 import {m} from "../../lib/utils.ts";
@@ -18,7 +18,7 @@ export type StateMCPResource = {
 // resources/read and shows it in a non-editable editor (text entries as-is,
 // blob entries as base64)
 export default function ResourceViewer(
-  container: ComponentContainer,
+  container: Container,
   {sourceID, resource}: StateMCPResource,
 ): void {
   const el: HTMLElement = container.element;
@@ -56,7 +56,7 @@ export default function ResourceViewer(
     flexDirection: "column",
   }}, editorEl));
 
-  container.on("destroy", () => {
+  container.on.destroy = () => {
     editor.destroy();
-  });
+  };
 }

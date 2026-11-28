@@ -12,7 +12,7 @@ import ViewJSON from "../../components/ViewJSON.ts";
 import NButton from "../../components/button.ts";
 import {NInputGroup} from "../../components/input.ts";
 import {Modal, NSplit} from "../../components/layout.ts";
-import {ComponentContainer} from "../../layout/manager.ts";
+import {Container} from "../../layout/manager.ts";
 import {NIcon} from "../../components/dataview.ts";
 import {QuestionCircleOutlined} from "../../components/icons.ts";
 import {StateMCPItem} from "./item.ts";
@@ -118,7 +118,7 @@ function promptCompletions(sourceID: string, prompt: t.MCPPrompt): CompletionSou
 }
 
 export default function ToolViewer(
-  container: ComponentContainer,
+  container: Container,
   {sourceID, item}: StateMCPItem,
 ): void {
   const el: HTMLElement = container.element;
@@ -213,9 +213,9 @@ export default function ToolViewer(
     infoModal.element,
   );
 
-  container.on("destroy", () => {
+  container.on.destroy = () => {
     for (const unmount of unmounts) {
       unmount();
     }
-  });
+  };
 }

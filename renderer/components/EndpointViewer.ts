@@ -4,7 +4,7 @@ import HTTPRequestView, {HTTPRequestViewResult} from "./HTTPRequestView.ts";
 import {JSONSchema7} from "json-schema";
 import {m, signal} from "../lib/utils.ts";
 import {NEmpty} from "./dataview.ts";
-import {ComponentContainer} from "../layout/manager.ts";
+import {Container} from "../layout/manager.ts";
 
 export type EndpointViewerProps = {
   sourceID: string,
@@ -12,7 +12,7 @@ export type EndpointViewerProps = {
 };
 
 export default function EndpointViewer(
-  container: ComponentContainer,
+  container: Container,
   {sourceID, endpointInfo}: EndpointViewerProps,
 ): HTTPRequestViewResult {
   const el: HTMLElement = container.element;

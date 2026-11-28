@@ -8,11 +8,13 @@ import {cls} from "./styles.ts";
 // Lives here rather than in types.ts: Tab.componentItem references the
 // ComponentItem class declared below, and types.ts is imported by this
 // module, so it cannot import the class back without a cycle.
-export type ComponentContainer = {
+export type Container = {
   readonly element: HTMLElement,
-  on(event: "tab", cb: (tab: Tab) => void): void,
-  on(event: "show", cb: () => void): void,
-  on(event: "destroy", cb: () => void): void,
+  on: {
+    tab: (tab: Tab) => void,
+    show: () => void,
+    destroy: () => void,
+  },
 };
 
 export type Tab = {
@@ -26,44 +28,6 @@ type Hit =
   | {kind: "rowcol", rc: RowCol}
   | {kind: "tab", stack: Stack, tabEl: HTMLElement | undefined}
 ;
-
-export class Container implements ComponentContainer {
-  readonly element: HTMLElement;
-  private tabCbs: ((tab: Tab) => void)[] = [];
-  private showCbs: (()=>void)[] = [];
-  private destroyCbs: (()=>void)[] = [];
-  constructor(element: HTMLElement) {
-    this.element = element;
-  }
-  on<E extends "tab" | "show" | "destroy">(event: E, cb: E extends "tab" ? (tab: Tab) => void : () => void): void {
-    switch (event) {
-    case "tab":
-      this.tabCbs.push(cb);
-      break;
-    case "show":
-      this.showCbs.push(cb as () => void);
-      break;
-    case "destroy":
-      this.destroyCbs.push(cb as () => void);
-      break;
-    }
-  }
-  emitTab(tab: TabImpl): void {
-    for (const cb of this.tabCbs) {
-      cb(tab);
-    }
-  }
-  emitShow(): void {
-    for (const cb of this.showCbs) {
-      cb();
-    }
-  }
-  emitDestroy(): void {
-    for (const cb of this.destroyCbs) {
-      cb();
-    }
-  }
-}
 
 export class TabImpl implements Tab {
   readonly element: HTMLElement;
@@ -111,7 +75,10 @@ export class ComponentItem {
     this.state = state;
     this.element = m("div", {class: cls.item});
     setDisplay(this.element, false);
-    this.container = new Container(this.element);
+    this.container = {
+      element: this.element,
+      on: {tab: () => {}, show: () => {}, destroy: () => {}},
+    };
   }
 
   toConfig(): ItemConfig & {type: "component"} {
@@ -178,7 +145,7 @@ export class Stack {
     this.manager.unregisterHit(item.tab.element);
     item.tab.element.remove();
     item.element.remove();
-    item.container.emitDestroy();
+    item.container.on.destroy();
 
     if (this.children.length === 0) {
       this.manager.removeEmpty(this);
@@ -199,7 +166,7 @@ export class Stack {
     this.activeIndex = idx;
     this.renderActive();
     this.manager.focusedComponentItem = some(item);
-    item.container.emitShow();
+    item.container.on.show();
     this.manager.notifyChanged();
   }
 
@@ -229,7 +196,7 @@ export class Stack {
     this.manager.unregisterHit(this.header);
     for (const c of [...this.children]) {
       this.manager.unregisterHit(c.tab.element);
-      c.container.emitDestroy();
+      c.container.on.destroy();
     }
     this.children = [];
     this.element.remove();
@@ -362,7 +329,7 @@ export class LayoutManager {
   private readonly host: HTMLElement;
   private readonly rootEl: HTMLElement;
   private root: ContentItem | undefined;
-  private factories: Map<string, (container: ComponentContainer, state: JSONValue | undefined) => void>;
+  private factories: Map<string, (container: Container, state: JSONValue | undefined) => void>;
   private stateCbs: (() => void)[] = [];
   private hits = new WeakMap<HTMLElement, Hit>();
   focusedComponentItem: Option<ComponentItem> = none;
@@ -385,7 +352,7 @@ export class LayoutManager {
 
   constructor(
     host: HTMLElement,
-    factories: Record<string, (container: ComponentContainer, state: JSONValue | undefined) => void>,
+    factories: Record<string, (container: Container, state: JSONValue | undefined) => void>,
     config: LayoutConfig,
   ) {
     this.host = host;
@@ -424,7 +391,7 @@ export class LayoutManager {
       item.element.textContent = `Component error: ${e instanceof Error ? e.message : String(e)}`;
     }
     // Fire "tab" after the factory has registered its tab listener.
-    item.container.emitTab(item.tab);
+    item.container.on.tab(item.tab);
   }
 
   registerHit(el: HTMLElement, hit: Hit): void {
@@ -524,7 +491,7 @@ export class LayoutManager {
       const active = item.activeComponentItem;
       if (active.isSome()) {
         this.focusedComponentItem = active;
-        active.value.container.emitShow();
+        active.value.container.on.show();
       }
       return;
     }
@@ -704,7 +671,7 @@ export class LayoutManager {
       : this.root !== undefined ? this.firstStack(this.root).flatMap(s => s.activeComponentItem) : none;
     this.focusedComponentItem = successor;
     if (successor.isSome()) {
-      successor.value.container.emitShow();
+      successor.value.container.on.show();
     }
     this.notifyChanged();
   }
@@ -1174,8 +1141,8 @@ export class LayoutManager {
     if (newIndex < 0 || newIndex >= parent.contentItems.length)
       return;
 
-    // detach/reinsert preserve the Tab instance and its listeners; removeChild + addChild would emitDestroy
-    // (unmounting the live panel) while invokeFactory is skipped via factoryInvoked, leaving a blank panel.
+    // detach/reinsert preserve the Tab instance and its listeners; removeChild + addChild would fire the
+    // destroy listener (unmounting the live panel) while invokeFactory is skipped via factoryInvoked, leaving a blank panel.
     this.detach(tab);
     this.reinsert(parent, tab, newIndex);
     this.focus(tab);

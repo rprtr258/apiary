@@ -1,7 +1,7 @@
 import * as t from "@/types.ts";
 import {DOMNode, Signal} from "../lib/utils.ts";
 import {Item} from "./item.ts";
-import {ComponentContainer, Tab} from "../layout/manager.ts";
+import {Container, Tab} from "../layout/manager.ts";
 
 type FrameArgs = {
   el: HTMLElement,
@@ -51,7 +51,7 @@ export type Plugin = {
   menuEntries?(id: t.RequestID): MenuOption[],
   // Tab variants registered once at init (renderer/App.ts); items pick a
   // variant via its componentType in their onOpen closures
-  viewers: Record<string, (container: ComponentContainer, state: unknown) => void>,
+  viewers: Record<string, (container: Container, state: unknown) => void>,
   // Invisible root of the kind's source subtree (see source.ts): carries the
   // kind badge (sidebar request rows, command palette); the facade renders
   // root(id).children under the request row, root loading drives the row

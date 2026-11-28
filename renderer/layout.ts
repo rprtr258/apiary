@@ -1,5 +1,5 @@
 import {LayoutConfig} from "./layout/types.ts";
-import {ComponentContainer, LayoutManager} from "./layout/manager.ts";
+import {Container, LayoutManager} from "./layout/manager.ts";
 
 let instance: LayoutManager | undefined = undefined;
 
@@ -7,7 +7,7 @@ export default {
   init(
     el: HTMLElement,
     layoutConfig: LayoutConfig,
-    factories: Record<string, (container: ComponentContainer, state: unknown) => void>,
+    factories: Record<string, (container: Container, state: unknown) => void>,
     onstatechanged: () => void,
   ) {
     if (instance !== undefined) {
