@@ -1,7 +1,7 @@
 import {EditorState} from "@codemirror/state";
 import {EditorView} from "@codemirror/view";
 import * as t from "@/types.ts";
-import {ComponentContainer} from "../../layout/types.ts";
+import {ComponentContainer} from "../../layout/manager.ts";
 import {api} from "../../api.ts";
 import {defaultExtensions} from "../../components/editor.ts";
 import {m} from "../../lib/utils.ts";

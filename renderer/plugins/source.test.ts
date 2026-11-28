@@ -1,7 +1,7 @@
 import {describe, test, expect, mock} from "bun:test";
 import {Kind, TableInfo, MCPTool, MCPPrompt, MCPResource, MCPListItems} from "@/types.ts";
 import {ok, Result} from "@/result.ts";
-import {Item} from "./source.ts";
+import {Item} from "./item.ts";
 
 // Tests below drive the store-backed module chain (source.ts -> store.ts ->
 // api.ts); bun runs without the Electron bridge and api.ts captures window.api
@@ -29,7 +29,8 @@ mock.module("../api.ts", () => ({
 const {changed} = await import("./cache.ts");
 const src = await import("./source.ts");
 const {store} = await import("../store.ts");
-const {composeVirtualKey, parseVirtualKey, resolveIn, sourceTree, sourceChildren} = src;
+const {composeVirtualKey, parseVirtualKey} = await import("./item.ts");
+const {resolveIn, sourceTree, sourceChildren} = src;
 
 function item(overrides: Partial<Item> & {key: string, label?: string}): Item {
   return {label: overrides.key, ...overrides};

@@ -1,5 +1,5 @@
-import {ComponentContainer, LayoutConfig} from "./layout/types.ts";
-import {LayoutManager} from "./layout/manager.ts";
+import {LayoutConfig} from "./layout/types.ts";
+import {ComponentContainer, LayoutManager} from "./layout/manager.ts";
 
 let instance: LayoutManager | undefined = undefined;
 

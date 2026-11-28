@@ -8,8 +8,6 @@ import {JQRequest, JQResponse} from "./types/jq.ts"; export * from "./types/jq.t
 import {DiffRequest, DiffResponse} from "./types/diff.ts"; export * from "./types/diff.ts";
 import {MCPRequest} from "./types/mcp.ts"; export * from "./types/mcp.ts";
 
-export type JSONValue = string | number | boolean | null | JSONValue[] | {[key: string]: JSONValue};
-
 export type RequestID = string;
 
 export enum Kind {

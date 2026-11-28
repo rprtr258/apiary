@@ -2,7 +2,7 @@ import {RequestID} from "@/types.ts";
 import {Result} from "@/result.ts";
 import {signal} from "../lib/utils.ts";
 import notification from "../lib/notification.ts";
-import {Item} from "./source.ts";
+import {Item} from "./item.ts";
 
 export const STALE_AFTER = 1000*60*5;
 

@@ -1,13 +1,7 @@
 import * as t from "@/types.ts";
 import {DOMNode, Signal} from "../lib/utils.ts";
-import {Item} from "./source.ts";
-import {ComponentContainer, Tab} from "../layout/types.ts";
-
-export type ItemBadge = {
-  label: string,
-  color: string,
-  background?: string,
-};
+import {Item} from "./item.ts";
+import {ComponentContainer, Tab} from "../layout/manager.ts";
 
 type FrameArgs = {
   el: HTMLElement,

@@ -5,7 +5,8 @@ import {store} from "../store.ts";
 import {DOMNode, m} from "../lib/utils.ts";
 import {globalDropdown, renameInit} from "./shared.ts";
 import {pluginsByKind} from "../plugins/index.ts";
-import {sourceRefresh, sourceRefreshable, parseVirtualKey} from "../plugins/source.ts";
+import {parseVirtualKey} from "../plugins/item.ts";
+import {sourceRefresh, sourceRefreshable} from "../plugins/source.ts";
 
 type MenuOption = {
   label: string,

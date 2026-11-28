@@ -1,8 +1,25 @@
 import {none, Option, some} from "@/option.ts";
 import {clamp, m, setDisplay} from "../lib/utils.ts";
 import {JSONValue} from "@/types.ts";
-import {ComponentContainer, ItemConfig, LayoutConfig, Tab} from "./types.ts";
+import {ItemConfig, LayoutConfig} from "./types.ts";
 import {cls} from "./styles.ts";
+
+// Manager contract consumed by pane factories and plugins (renderer/plugins/types.ts).
+// Lives here rather than in types.ts: Tab.componentItem references the
+// ComponentItem class declared below, and types.ts is imported by this
+// module, so it cannot import the class back without a cycle.
+export type ComponentContainer = {
+  readonly element: HTMLElement,
+  on(event: "tab", cb: (tab: Tab) => void): void,
+  on(event: "show", cb: () => void): void,
+  on(event: "destroy", cb: () => void): void,
+};
+
+export type Tab = {
+  readonly element: HTMLElement,
+  readonly componentItem: ComponentItem,
+  setTitle(title: string): void,
+};
 
 type Hit =
   | {kind: "stack", stack: Stack}

@@ -5,13 +5,7 @@ import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 import importPlugin from "eslint-plugin-import";
 import jest from "eslint-plugin-jest";
-import {
-  commentHygiene,
-  mdParser,
-  noBooleanLiteralCompare,
-  noRestatingComments,
-  noUnusedClassMembers,
-} from "@rprtr258/eslint-rules";
+import personal, {mdParser} from "@rprtr258/eslint-rules";
 
 export default defineConfig([
   {
@@ -33,14 +27,9 @@ export default defineConfig([
   },
   {
     plugins: {
+      "@rprtr258": personal,
       "@stylistic": stylistic,
       import: importPlugin,
-      local: {rules: {
-        "no-unused-class-members": noUnusedClassMembers,
-        "comment-hygiene": commentHygiene,
-        "no-boolean-literal-compare": noBooleanLiteralCompare,
-        "no-restating-comments": noRestatingComments,
-      }},
     },
     rules: {
       "eqeqeq": ["error", "always"],
@@ -64,10 +53,11 @@ export default defineConfig([
         selector: "ImportSpecifier[importKind='type']",
         message: "Inline type imports are prohibited. Import types just by name.",
       }],
-      "local/no-boolean-literal-compare": "error",
-      "local/no-restating-comments": "error",
-      "local/no-unused-class-members": "error",
-      "local/comment-hygiene": "error",
+      "@rprtr258/no-boolean-literal-compare": "error",
+      "@rprtr258/no-restating-comments": "error",
+      "@rprtr258/no-unused-class-members": "error",
+      "@rprtr258/comment-hygiene": "error",
+      "@rprtr258/no-import-cycles": ["error"],
       "@typescript-eslint/array-type": "error",
       "@stylistic/semi": ["error", "always"],
       "@stylistic/member-delimiter-style": ["error", {
@@ -168,11 +158,11 @@ export default defineConfig([
     // for the generated runtime/consumers, and JSDoc @public tags would not
     // survive regeneration.
     files: ["**/*.d.ts"],
-    rules: {"local/no-unused-class-members": "off"},
+    rules: {"@rprtr258/no-unused-class-members": "off"},
   },
   {
     files: ["**/*.md"],
     languageOptions: {parser: mdParser},
-    rules: {"local/comment-hygiene": ["error", {prose: true}]},
+    rules: {"@rprtr258/comment-hygiene": ["error", {prose: true}]},
   },
 ]);
