@@ -11,7 +11,8 @@ describe("GRPC", () => {
     try {
       await grpcQueryValidate("localhost:50051", "Service/Method", `{"name": "test"}`);
     } catch (err) {
-      // Now requires reflection - expects either connection error or validation error
+      // Requires the reflection service; with no server, the call throws a
+      // connection error, which is all the test asserts.
       expect(err).toBeTruthy();
     }
   });
@@ -20,7 +21,8 @@ describe("GRPC", () => {
     try {
       await grpcQueryValidate("localhost:50051", "Service/Method", "not-json");
     } catch (err) {
-      // Now requires reflection - expects either connection error or validation error
+      // Requires the reflection service; with no server, the call throws a
+      // connection error, which is all the test asserts.
       expect(err).toBeTruthy();
     }
   });

@@ -2,7 +2,8 @@
 // electron main process:
 //
 //	1. copies dolthub/vitess from the module cache into build/vitess-js and
-//	   shims syscall.SIGHUP -> syscall.Signal(1) (see wasm/go.mod rationale),
+//	   shims syscall.SIGHUP -> syscall.Signal(1) (see
+//	   internal/redissql/wasm/go.mod rationale),
 //	2. compiles internal/redissql/wasm with GOOS=js GOARCH=wasm,
 //	3. copies Go's wasm_exec.js glue next to it.
 //

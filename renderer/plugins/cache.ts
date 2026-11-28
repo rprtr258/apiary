@@ -67,8 +67,8 @@ export function createSourceCache<T>(
   };
 
   const seed = (id: RequestID, res: Result<T[]>): void => {
-    // Same attempted-now semantics as fetch errors: a seeded error must not
-    // look stale, or the next tree materialization refires the fetch.
+    // As with failed fetches, a seeded error must not look stale, or the
+    // next tree materialization refires the fetch.
     cache[id] = {lastFetch: Date.now(), loading: false, items: res.kind === "ok" ? res.value : []};
     changed.update(v => v + 1);
   };
