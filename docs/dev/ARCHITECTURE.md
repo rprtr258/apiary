@@ -191,7 +191,7 @@ The SQL explain flow: `SQL.Explain` IPC returns one `SQLExplain = {raw, plan}` p
 - **Frontend**: Component tests (`renderer/plugins/*/viewer.test.ts`, `renderer/plugins/cache.test.ts`, `renderer/components/*`, `renderer/lib/*`), draft behavior (`renderer/drafts.test.ts`, `renderer/drafts.palette.test.ts`) (`bun run test`)
 - **Go wasm engine**: Go tests of `internal/redissql/wasm` via `bun run test:go`, part of `bun run test` (runs under `GOOS=js GOARCH=wasm` via go's wasm exec wrapper; skipped when go is absent)
 - **Integration**: per-backend files under `main/integration/` via `bun run test:integration` (`INTEGRATION=1`)
-- **E2E**: Playwright (`renderer/e2e/`) via `bun run test:e2e` (builds first)
+- **E2E**: Playwright (`renderer/e2e/`) via `bun run test:e2e` (builds first). The `launch.ts` fixture seeds a test-scoped database before launching Electron with an isolated profile, avoiding races with debounced writes from a previous test.
 
 Tests cross at the interface, not past it.
 

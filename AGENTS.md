@@ -169,6 +169,7 @@ numbers.forEach(n => console.log(n));
 - bun `mock.module` registrations are process-wide and leak across test files (e.g. `components/TableView.test.ts` mocks `api.ts` for everything loaded after it). Tests importing the api chain must register their own `mock.module` before dynamically importing the modules under test.
 - Renderer tests run under happy-dom without the Electron bridge; stubbed api methods must return real `ok()`/`err()` Results (`@/result.ts`), since fetchers call `.map`/`.unwrap` on them.
 - Tests must be independent: reset shared module/document state in `beforeEach`, never assert against state accumulated by other tests (e.g. clear the `#dynamic-styles` stylesheet element when testing `renderer/lib/styles.ts`).
+- E2E tests use test-scoped Electron apps and temporary profiles; seed `db.json` before launch via `seedDB` rather than rewriting the database of a running app.
 - Running a single renderer test file directly (`bun test <file>`) fails with "window is not defined" — happy-dom is loaded via preload; use `bun test --preload ./renderer/test.setup.ts <file>`.
 
 ## Post-Task Checks
