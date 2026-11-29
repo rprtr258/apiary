@@ -3,10 +3,6 @@ import {clone, m, DOMNode} from "../lib/utils.ts";
 import {ItemBadge} from "../plugins/item.ts";
 import {ResultInfo, FolderOpenOutlined, FolderOutlined} from "./icons.ts";
 
-export function Json<T>(data: T) {
-  return m("pre", {}, JSON.stringify(data, null, 2));
-};
-
 export type TagType = "success" | "info" | "warning" | "error";
 export const tagColors: Record<TagType, string> = {
   success: "var(--green)",
@@ -74,17 +70,6 @@ export function NEmpty(props: NEmptyProps) {
       flexDirection: "column",
     },
   }, el_heading, props.description);
-};
-
-export function NList(...children: DOMNode[]) {
-  return m("ul", {}, children);
-};
-
-type NListItemProps = {
-  class: string,
-};
-export function NListItem(props: NListItemProps, children: DOMNode[]) {
-  return m("li", {class: props.class}, children);
 };
 
 export const treeLabelClass = css(`
