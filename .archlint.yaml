@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/archlinter/archlint/main/resources/archlint.schema.json
+# Signal-to-noise tuning. Where archlinter's dead-code analysis overlaps with
+# the repo's authoritative knip gate (knip.json), the same policy is mirrored
+# here: same entry points, same vendored/generated ignores.
+
+# Vendored agent tooling (skills), the self-contained vitepress docs
+# subpackage, generated protoc/wasm-shim output and build outputs are not part
+# of the app graph - analyzing them only produces noise (the vendored
+# phase-skill script alone accounts for ~40 complexity findings).
+ignore:
+  - ".pi/**"
+  - "docs/**"
+  - "scripts/grpc/**"
+  - "build/**"
+  - "dist/**"
+  - "dist-electron/**"
+  - "release/**"
+  - "playwright-report/**"
+  - "test-results/**"
+
+# Files run directly rather than imported, mirroring knip.json "entry": the
+# electron main/preload pair, the renderer entry referenced from index.html,
+# the standalone bun CLIs in scripts/, the sample MCP server, the in-process
+# mock spawned by mcp.test.ts via an import.meta.dir path archlinter cannot
+# see, and the ambient declarations loaded via tsconfig.
+entry_points:
+  - "main.ts"
+  - "preload.ts"
+  - "renderer/renderer.ts"
+  - "scripts/*.ts"
+  - "scripts/mcp/*.ts"
+  - "main/database/mock_mcp_server.ts"
+  - "shared/types/global.d.ts"
+
+rules:
+  # The only side-effect import is main/database/grpc.ts loading
+  # protobufjs/ext/descriptor to register descriptor support on the root
+  # protobuf module - required for the dynamically loaded .proto.
+  side_effect_import: off
+
+overrides:
+  # LayoutManager and its item classes' wrapper methods are invoked through
+  # optional chaining (layout.instance?.addItem(...) in store.ts/App.ts,
+  # component?.tab.setTitle(...) in store.ts); archlinter's call-graph
+  # resolution does not follow these, flagging live methods (addItem,
+  # activeTab, close, setTitle, move*) as dead.
+  - files: ["**/layout/manager.ts", "**/layout/items.ts"]
+    rules:
+      dead_symbols: off
+  # Modules consumed only by tests, which archlinter excludes from its
+  # dependency graph (dead-code analysis is production-usage only):
+  # - mock_better_sqlite3.ts is the in-process better-sqlite3 stand-in used by
+  #   the sql unit and integration tests (same pattern as knip.json whitelists
+  #   mock_mcp_server.ts);
+  # - useRequest is the headless request-state hook documented in
+  #   AGENTS.md as a renderer seam, currently exercised by its own tests.
+  - files: ["**/mock_better_sqlite3.ts", "**/hooks/useRequest.ts"]
+    rules:
+      dead_code: off
+      dead_symbols: off
+  # e2e/launch.ts helpers are consumed by the playwright *.spec.ts files.
+  - files: ["**/e2e/launch.ts"]
+    rules:
+      dead_symbols: off
+  # Repeated arrange/setup blocks inside tests are idiomatic, not a smell.
+  - files: ["**/*.test.ts", "**/*.spec.ts"]
+    rules:
+      code_clone: off

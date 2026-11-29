@@ -77,12 +77,24 @@ function dsnToUri(dsn: string): string {
 // (sslcert, connect_timeout, ...) never corrupt the startup packet.
 function keywordValueDsnToUri(dsn: string): string {
   const entries = new Map(parseKeywordValueDsn(dsn));
+  let uri = "postgres://" + authorityOf(entries);
+  const dbname = entries.get("dbname") ?? "";
+  entries.delete("dbname");
+  uri += "/" + (dbname !== "" ? encodeURIComponent(dbname) : "");
+  for (const [keyword, value] of entries)
+    uri += `${uri.includes("?") ? "&" : "?"}${encodeURIComponent(keyword)}=${encodeURIComponent(value)}`;
+  return uri;
+}
+
+// Consumes user, password, host and port from the parsed pairs and renders
+// them as the URI authority; every component is only rendered when present.
+function authorityOf(entries: Map<string, string>): string {
   const take = (keyword: string): string => {
     const value = entries.get(keyword) ?? "";
     entries.delete(keyword);
     return value;
   };
-  let uri = "postgres://";
+  let uri = "";
   const user = take("user");
   const password = take("password");
   if (user !== "")
@@ -103,11 +115,48 @@ function keywordValueDsnToUri(dsn: string): string {
       throw new Error(`malformed postgres DSN: invalid port "${port}"`);
     uri += `:${port}`;
   }
-  const dbname = take("dbname");
-  uri += "/" + (dbname !== "" ? encodeURIComponent(dbname) : "");
-  for (const [keyword, value] of entries)
-    uri += `${uri.includes("?") ? "&" : "?"}${encodeURIComponent(keyword)}=${encodeURIComponent(value)}`;
   return uri;
+}
+
+// Parses a single-quoted value starting at dsn[start] === "'"; a backslash
+// escapes the next character (even a quote). Returns the value and the index
+// just past the closing quote.
+function parseQuotedValue(dsn: string, start: number): {value: string, next: number} {
+  let value = "";
+  let i = start + 1;
+  for (;;) {
+    if (i >= dsn.length)
+      throw new Error(`malformed postgres DSN: unterminated quoted string`);
+    let c = dsn[i];
+    if (c === "\\") {
+      i++;
+      if (i >= dsn.length)
+        throw new Error(`malformed postgres DSN: unterminated quoted string`);
+      c = dsn[i];
+    } else if (c === "'") {
+      return {value, next: i + 1};
+    }
+    value += c;
+    i++;
+  }
+}
+
+// Parses an unquoted value starting at dsn[start]; a backslash escapes the
+// next character, a trailing backslash is dropped (like libpq), whitespace
+// ends the value.
+function parseBareValue(dsn: string, start: number): {value: string, next: number} {
+  let value = "";
+  let i = start;
+  while (i < dsn.length && !/\s/.test(dsn[i])) {
+    if (dsn[i] === "\\") {
+      i++;
+      if (i >= dsn.length)
+        break; // trailing backslash, like libpq: dropped
+    }
+    value += dsn[i];
+    i++;
+  }
+  return {value, next: i};
 }
 
 // libpq conninfo_parse grammar: whitespace-separated keyword=value pairs with
@@ -120,7 +169,7 @@ function* parseKeywordValueDsn(dsn: string): Generator<[string, string]> {
     while (i < dsn.length && /\s/.test(dsn[i]))
       i++;
   };
-  while (true) {
+  for (;;) {
     skipSpace();
     if (i >= dsn.length)
       return;
@@ -137,33 +186,9 @@ function* parseKeywordValueDsn(dsn: string): Generator<[string, string]> {
     }
     i++;
     skipSpace();
-    let value = "";
-    if (dsn[i] === "'") {
-      i++;
-      while (dsn[i] !== "'") {
-        if (i >= dsn.length)
-          throw new Error(`malformed postgres DSN: unterminated quoted string`);
-        if (dsn[i] === "\\") {
-          i++;
-          if (i >= dsn.length)
-            throw new Error(`malformed postgres DSN: unterminated quoted string`);
-        }
-        value += dsn[i];
-        i++;
-      }
-      i++;
-    } else {
-      while (i < dsn.length && !/\s/.test(dsn[i])) {
-        if (dsn[i] === "\\") {
-          i++;
-          if (i >= dsn.length)
-            break; // trailing backslash, like libpq: dropped
-        }
-        value += dsn[i];
-        i++;
-      }
-    }
-    yield [keyword, value];
+    const parsed = dsn[i] === "'" ? parseQuotedValue(dsn, i) : parseBareValue(dsn, i);
+    i = parsed.next;
+    yield [keyword, parsed.value];
   }
 }
 

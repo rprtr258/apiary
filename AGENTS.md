@@ -43,7 +43,7 @@ apiary is a cross-platform desktop application for managing various API requests
     - `database/`: plugin implementations (HTTP, SQL, gRPC, Redis, etc.)
     - `redissql.ts`: SQL-over-redis engine loader
   - `renderer/`: Vanilla TypeScript UI components and logic
-    - `plugins/`: frontend plugin registry (`index.ts` registry, `source.ts` source Item tree + virtual keys + listing facade, `cache.ts` source-cache engine, one `<kind>/` directory per kind: `index.ts` registration (root item carrying the kind badge) + `viewer.ts` frame UI for pane factories/menu entries/source listings).
+    - `plugins/`: frontend plugin registry (`index.ts` registry, `source.ts` source Item tree + virtual keys + listing facade, `cache.ts` source-cache engine, `frames.ts` shared viewer-frame scaffolds, one `<kind>/` directory per kind: `index.ts` registration (root item carrying the kind badge) + `viewer.ts` frame UI for pane factories/menu entries/source listings).
   - `shared/`: Shared types and utilities (`types.ts` with the `Kind` enum, imported as `@/types.ts`).
   - `internal/redissql/wasm/`: the only Go module, building the engine for `GOOS=js GOARCH=wasm`; exposes `redissqlQuery(dsn, dbIndex, query)` and calls back into the host via `redisCall`.
   - `internal/redissql/wasm/engine/`: SQL-over-redis engine sources (tables rkey/rstring/rlist/rset/rhash/rzset backed by a redis `Client` interface). Exposed as the "redis" database in the SQL source/SQL request kinds via `main/database/sql.redis.ts`, which runs queries through the wasm engine (`main/redissql.ts`); redis tables are read-only projections (no constraints reported, writes rejected).

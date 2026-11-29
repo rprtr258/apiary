@@ -5,6 +5,9 @@ dist/
 dist-electron/
 release/
 
+# archlint working-copy snapshot (local ratchet only, never committed)
+.archlint-snapshot.json
+
 # playwright
 test-results/
 playwright-report/

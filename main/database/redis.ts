@@ -17,6 +17,52 @@ function hexDigitValue(c: string): number | null {
   return null;
 }
 
+// \xHH needs both digits well-formed; anything else (e.g. \xZZ, \x5) makes
+// redis-cli fall back to emitting the escaped char itself (\xZZ -> xZZ).
+function hexPairValue(pair: string): number | null {
+  const h1 = hexDigitValue(pair.slice(0, 1));
+  const h2 = hexDigitValue(pair.slice(1, 2));
+  return h1 === null || h2 === null ? null : h1 * 16 + h2;
+}
+
+// JS has no \a escape; BEL is spelled \x07.
+const ESCAPES: Record<string, string> = {n: "\n", r: "\r", t: "\t", b: "\b", a: "\x07"};
+
+// Decodes a double-quoted section starting at query[start] === '"'; returns
+// the content and the index just past the closing quote. Throws when the
+// section never closes.
+function parseDoubleQuoted(query: string, start: number): {text: string, next: number} {
+  let text = "";
+  let i = start + 1;
+  while (i < query.length) {
+    const q = query[i];
+    if (q === "\"")
+      return {text, next: i + 1};
+    if (q !== "\\") {
+      text += q;
+      i++;
+      continue;
+    }
+    // A backslash must escape one more char; hitting the end here means the
+    // quoted section never closes.
+    if (i + 1 >= query.length)
+      break;
+    const esc = query[i + 1];
+    if (esc === "x") {
+      const hex = hexPairValue(query.slice(i + 2, i + 4));
+      if (hex !== null) {
+        text += String.fromCharCode(hex);
+        i += 4;
+        continue;
+      }
+    }
+    // Unknown escapes yield the escaped char itself.
+    text += ESCAPES[esc] ?? esc;
+    i += 2;
+  }
+  throw new Error("unbalanced quotes in query");
+}
+
 // Mirrors redis-cli's splitArgs: whitespace separates tokens, one token may
 // join adjacent bare and quoted segments, double quotes process escapes
 // (\n \r \t \b \a \xHH, unknown escape yields the escaped char), single
@@ -27,15 +73,14 @@ function splitArgs(query: string): string[] {
   // Token has begun; without it an empty quoted arg ("") would be dropped.
   let started = false;
   let i = 0;
-  const pushArg = () => {
-    args.push(arg);
-    arg = "";
-    started = false;
-  };
   while (i < query.length) {
     const c = query[i];
     if (/\s/.test(c)) {
-      if (started) pushArg();
+      if (started) {
+        args.push(arg);
+        arg = "";
+        started = false;
+      }
       i++;
       continue;
     }
@@ -49,55 +94,16 @@ function splitArgs(query: string): string[] {
       continue;
     }
     if (c === "\"") {
-      i++;
-      let closed = false;
-      while (i < query.length) {
-        const q = query[i];
-        if (q === "\"") {
-          closed = true;
-          i++;
-          break;
-        }
-        if (q !== "\\") {
-          arg += q;
-          i++;
-          continue;
-        }
-        // A backslash must escape one more char; hitting the end here means
-        // the quoted section never closes (closed stays false -> unbalanced).
-        if (i + 1 >= query.length)
-          break;
-        const esc = query[i + 1];
-        // Only a well-formed \xHH counts as a hex escape; otherwise redis-cli
-        // falls back to emitting the escaped char itself (\xZZ -> xZZ).
-        if (esc === "x") {
-          const h1 = hexDigitValue(query[i + 2] ?? "");
-          const h2 = hexDigitValue(query[i + 3] ?? "");
-          if (h1 !== null && h2 !== null) {
-            arg += String.fromCharCode(h1 * 16 + h2);
-            i += 4;
-            continue;
-          }
-        }
-        switch (esc) {
-          case "n": arg += "\n"; break;
-          case "r": arg += "\r"; break;
-          case "t": arg += "\t"; break;
-          case "b": arg += "\b"; break;
-          case "a": arg += "\x07"; break; // \a is BEL; JS has no \a escape
-          default: arg += esc; break;
-        }
-        i += 2;
-      }
-      if (!closed)
-        throw new Error("unbalanced quotes in query");
+      const quoted = parseDoubleQuoted(query, i);
+      arg += quoted.text;
+      i = quoted.next;
       continue;
     }
     arg += c;
     i++;
   }
   if (started)
-    pushArg();
+    args.push(arg);
   return args;
 }
 

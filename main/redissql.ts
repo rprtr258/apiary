@@ -94,6 +94,36 @@ function zRangeElem([member, score]: [string, unknown]): {member: string, score:
   return {member, score: Number.isFinite(num) ? num : String(score)};
 }
 
+// RESP2: flat [field, value, ...]; RESP3/node-redis: Map or object.
+function hGetAllReply(reply: unknown): unknown {
+  if (reply instanceof Map)
+    return Object.fromEntries(reply);
+  if (!Array.isArray(reply))
+    return reply;
+  const fields: Record<string, string> = {};
+  for (let i = 0; i < reply.length; i += 2)
+    fields[reply[i] as string] = reply[i + 1] as string;
+  return fields;
+}
+
+// RESP2: flat [member, score, ...]; RESP3/node-redis: Map or {member,score}
+// array. Every shape normalizes to {member, score} objects (zRangeElem), so
+// raw pairs would fail on the Go side.
+function zRangeReply(reply: unknown): {member: string, score: number | string}[] {
+  if (reply === null || (Array.isArray(reply) && reply.length === 0))
+    return [];
+  if (reply instanceof Map)
+    return [...reply].map(zRangeElem);
+  if (!Array.isArray(reply))
+    throw new Error(`unexpected ZRANGE reply: ${JSON.stringify(reply)}`);
+  if (Array.isArray(reply[0]))
+    return reply.map(zRangeElem);
+  const elems: {member: string, score: number | string}[] = [];
+  for (let i = 0; i < reply.length; i += 2)
+    elems.push(zRangeElem([reply[i] as string, reply[i + 1]]));
+  return elems;
+}
+
 export function normalizeReply(op: string, reply: unknown): unknown {
   switch (op) {
     case "scanType": {
@@ -107,42 +137,10 @@ export function normalizeReply(op: string, reply: unknown): unknown {
       const ms = Number(reply);
       return ms < 0 ? -1 : ms;
     }
-    case "hGetAll": {
-      // RESP2: flat [field, value, ...]; RESP3/node-redis: Map or object
-      if (reply instanceof Map) {
-        return Object.fromEntries(reply);
-      }
-      if (Array.isArray(reply)) {
-        const fields: Record<string, string> = {};
-        for (let i = 0; i < reply.length; i += 2) {
-          fields[reply[i] as string] = reply[i + 1] as string;
-        }
-        return fields;
-      }
-      return reply;
-    }
-    case "zRangeWithScores": {
-      // RESP2: flat [member, score, ...]; RESP3/node-redis: Map. Every shape
-      // normalizes to {member, score} objects (zRangeElem), so raw pairs
-      // would fail on the Go side.
-      if (reply === null || (Array.isArray(reply) && reply.length === 0)) {
-        return [];
-      }
-      if (reply instanceof Map) {
-        return [...reply].map(zRangeElem);
-      }
-      if (!Array.isArray(reply)) {
-        throw new Error(`unexpected ZRANGE reply: ${JSON.stringify(reply)}`);
-      }
-      if (Array.isArray(reply[0])) {
-        return reply.map(zRangeElem);
-      }
-      const elems: {member: string, score: number | string}[] = [];
-      for (let i = 0; i < reply.length; i += 2) {
-        elems.push(zRangeElem([reply[i] as string, reply[i + 1]]));
-      }
-      return elems;
-    }
+    case "hGetAll":
+      return hGetAllReply(reply);
+    case "zRangeWithScores":
+      return zRangeReply(reply);
     default:
       return reply;
   }

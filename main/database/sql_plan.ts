@@ -11,14 +11,20 @@ export type PlanLine =
   | {operator: false, text: string}
 ;
 
+// Attaches a detail line to the innermost open operator; details before the
+// first operator have no owner and are dropped.
+function attachDetail(stack: SQLPlanNode[], text: string): void {
+  if (stack.length > 0)
+    stack[stack.length - 1].details.push(text);
+}
+
 export function buildTree(lines: PlanLine[]): SQLPlan | undefined {
   let root: SQLPlanNode | undefined = undefined;
   const stack: SQLPlanNode[] = [];
   let base: number | undefined = undefined;
   for (const line of lines) {
     if (!line.operator) {
-      if (stack.length > 0)
-        stack[stack.length - 1].details.push(line.text);
+      attachDetail(stack, line.text);
       continue;
     }
     if (base === undefined)
@@ -26,12 +32,14 @@ export function buildTree(lines: PlanLine[]): SQLPlan | undefined {
     const depth = line.depth - base;
     while (stack.length > depth)
       stack.pop();
-    if (stack.length === 0) {
-      if (root !== undefined)
-        return undefined; // several roots: not a tree
+    // The stack is empty exactly at the base depth, i.e. for the first
+    // operator (no root yet) and for any second root (not a tree).
+    if (root === undefined) {
       root = line.n;
-    } else {
+    } else if (stack.length > 0) {
       stack[stack.length - 1].children.push(line.n);
+    } else {
+      return undefined; // several roots: not a tree
     }
     stack.push(line.n);
   }
@@ -59,26 +67,33 @@ export function splitMetricGroups(text: string): {title: string, groups: string[
   return {title: rest, groups};
 }
 
+// Metric name for a key=value pair inside a group: "actual" groups keep raw
+// keys ("time" spelled "actual time"), estimated groups mark rows as
+// "rows (est)".
+function metricName(actual: boolean, key: string): string {
+  return actual
+    ? (key === "time" ? "actual time" : key)
+    : (key === "rows" ? "rows (est)" : key);
+}
+
+function parseMetricGroup(metrics: Record<string, string>, group: string): void {
+  if (group === "never executed") {
+    metrics["actual"] = "never executed";
+    return;
+  }
+  const actual = group.startsWith("actual ");
+  const body = actual ? group.slice("actual ".length) : group;
+  for (const pair of body.split(/\s+(?=[a-z_]+=)/)) {
+    const eq = pair.indexOf("=");
+    if (eq <= 0)
+      continue;
+    metrics[metricName(actual, pair.slice(0, eq))] = pair.slice(eq + 1);
+  }
+}
+
 export function metricsFromGroups(groups: string[]): Record<string, string> {
   const metrics: Record<string, string> = {};
-  for (const group of groups) {
-    if (group === "never executed") {
-      metrics["actual"] = "never executed";
-      continue;
-    }
-    const actual = group.startsWith("actual ");
-    const body = actual ? group.slice("actual ".length) : group;
-    for (const pair of body.split(/\s+(?=[a-z_]+=)/)) {
-      const eq = pair.indexOf("=");
-      if (eq <= 0)
-        continue;
-      const key = pair.slice(0, eq);
-      const value = pair.slice(eq + 1);
-      const name = actual
-        ? (key === "time" ? "actual time" : key)
-        : (key === "rows" ? "rows (est)" : key);
-      metrics[name] = value;
-    }
-  }
+  for (const group of groups)
+    parseMetricGroup(metrics, group);
   return metrics;
 }

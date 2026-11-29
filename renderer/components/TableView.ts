@@ -69,14 +69,17 @@ const column_type_icons: Partial<Record<t.ColumnType, SVGSVGElement>> = {
   [t.ColumnType.UNKNOWN]: QuestionCircleOutlined,
 };
 
+type SortHandlers = {
+  addSort: (direction: "asc" | "desc") => void,
+  removeSort: () => void,
+};
+
 function render_column_with_sort(
   c: string,
   typ: t.ColumnType,
   typename: string,
-  sortInfo?: {direction: "asc" | "desc", order: number},
-  onSortAdd?: (column: string, direction: "asc" | "desc") => void,
-  onSortRemove?: (column: string) => void,
-  onSortToggle?: (column: string) => void,
+  sortInfo: {direction: "asc" | "desc", order: number} | undefined,
+  {addSort, removeSort}: SortHandlers,
 ) {
   const isSorted = sortInfo !== undefined;
   const sortDirection = sortInfo?.direction;
@@ -154,19 +157,13 @@ function render_column_with_sort(
           : "Sort ascending (A-Z, 0-9)",
         onclick: (e: Event) => {
           e.stopPropagation();
-          if (onSortToggle !== undefined) {
-            onSortToggle(c);
-          } else if (onSortAdd !== undefined && onSortRemove !== undefined) {
-            // Fallback for backward compatibility
-            if (isSorted) {
-              if (sortDirection === "asc") {
-                onSortAdd(c, "desc");
-              } else {
-                onSortRemove(c);
-              }
-            } else {
-              onSortAdd(c, "asc");
-            }
+          // Fallback for backward compatibility
+          if (!isSorted) {
+            addSort("asc");
+          } else if (sortDirection === "asc") {
+            addSort("desc");
+          } else {
+            removeSort();
           }
         },
       }, sortDirection === "desc" ? "×" : "↑"),
@@ -181,9 +178,8 @@ type DataTableProps = {
   rows: t.RowValue[][],
   sortColumns?: {column: string, direction: "asc" | "desc", order: number}[],
   on: {
-    sortAdd?: (column: string, direction: "asc" | "desc") => void,
-    sortRemove?: (column: string) => void,
-    sortToggle?: (column: string) => void,
+    addSort?: (column: string, direction: "asc" | "desc") => void,
+    removeSort?: (column: string) => void,
   },
 };
 
@@ -518,7 +514,7 @@ export function DataTable() {
   function renderTable(): void {
     if (lastProps === undefined)
       return;
-    const {columns, rows, typenames, types, sortColumns = [], on: {sortAdd: onSortAdd, sortRemove: onSortRemove, sortToggle: onSortToggle}} = lastProps;
+    const {columns, rows, typenames, types, sortColumns = [], on: {addSort, removeSort}} = lastProps;
 
       if (columnWidths.length !== columns.length) {
         columnWidths = columns.map((c, i) => clamp(
@@ -568,15 +564,16 @@ export function DataTable() {
       const sortColumnMap = new Map(sortColumns.map(sc => [sc.column, sc]));
       el_table.replaceChildren(
         ...columns.flatMap((c, i) => [
-          onSortAdd !== undefined || onSortRemove !== undefined || onSortToggle !== undefined
+          addSort !== undefined || removeSort !== undefined
             ? render_column_with_sort(
                 c,
                 types[i],
                 typenames[i],
                 sortColumnMap.get(c),
-                onSortAdd,
-                onSortRemove,
-                onSortToggle,
+                {
+                  addSort: dir => addSort?.(c, dir),
+                  removeSort: () => removeSort?.(c),
+                },
               )
             : render_column(c, types[i]),
           resizeHandles[i],
@@ -666,20 +663,6 @@ export default function(
       return filtered.map((c, i) => ({...c, order: i + 1}));
     });
   };
-
-  const toggleSort = (column: string): void => {
-    const existing = sortColumns.value.find(c => c.column === column);
-    if (existing !== undefined) {
-      if (existing.direction === "asc") {
-        addSort(column, "desc");
-      } else {
-        removeSort(column);
-      }
-    } else {
-      addSort(column, "asc");
-    }
-  };
-
 
   // Reload data when sorting changes. The subscription fires once immediately
   // with the initial (empty) sort — skip that to avoid a duplicate first load.
@@ -827,11 +810,7 @@ export default function(
         typenames: data.typenames,
         types: data.types,
         sortColumns: sortColumns.value,
-        on: {
-          sortAdd: addSort,
-          sortRemove: removeSort,
-          sortToggle: toggleSort,
-        },
+        on: {addSort, removeSort},
       });
     }
     prevButton.disabled = prevDisabled();

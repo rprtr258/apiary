@@ -2,13 +2,12 @@ import {EditorState} from "@codemirror/state";
 import {EditorView, ViewPlugin, ViewUpdate} from "@codemirror/view";
 import {markdown} from "@codemirror/lang-markdown";
 import * as t from "@/types.ts";
-import {NEmpty} from "../../components/dataview.ts";
 import {NSplit} from "../../components/layout.ts";
 import {defaultEditorExtensions, defaultExtensions} from "../../components/editor.ts";
 import {api} from "../../api.ts";
-import {m, Signal} from "../../lib/utils.ts";
+import {m} from "../../lib/utils.ts";
+import {errorBanner, requestViewer} from "../frames.ts";
 
-type Request = {kind: t.Kind.MD} & t.MDRequest;
 
 type Props = {
   value: string | null,
@@ -48,32 +47,8 @@ function EditorMD(props: Props) {
   return {el, editor};
 }
 
-export default function(
-  el: HTMLElement,
-  show_request: Signal<boolean>,
-  on: {
-    update: (patch: Partial<Request>) => Promise<void>,
-    send: () => Promise<void>,
-  },
-): {
-  loaded(r: t.Request): void,
-  push_history_entry(he: t.HistoryEntry): void,
-  unmount(): void,
-} {
-  el.append(NEmpty({description: "Loading request..."}));
-
-  const el_error = m("div", {
-    style: {
-      display: "none",
-      background: "color-mix(in srgb, var(--err) 15%, transparent)",
-      color: "var(--err)",
-      borderLeft: "3px solid var(--err)",
-      padding: "0.5em 0.75em",
-      fontSize: "0.875em",
-      fontWeight: "500",
-      marginBottom: "0.5em",
-    },
-  });
+export default requestViewer(({el, show_request, update, unmounts}) => {
+  const el_error = errorBanner();
 
   let id: t.RequestID | undefined = undefined;
   const el_response = m("div", {
@@ -82,7 +57,6 @@ export default function(
       overflowY: "auto",
     },
   });
-  const unmounts: (() => void)[] = [];
 
   const update_response = () => {
     if (id === undefined)
@@ -117,7 +91,7 @@ export default function(
         value: request.data,
         on: {
           update: async (data: string) => {
-            await on.update({data});
+            await update({data});
             update_response();
           },
         },
@@ -155,10 +129,5 @@ export default function(
         return; // Guard: id not set yet
       update_response();
     },
-    unmount() {
-      for (const unmount of unmounts) {
-        unmount();
-      }
-    },
   };
-}
+});

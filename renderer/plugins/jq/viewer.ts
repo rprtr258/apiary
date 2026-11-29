@@ -5,7 +5,8 @@ import {NEmpty} from "../../components/dataview.ts";
 import ViewJSON from "../../components/ViewJSON.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
 import {NSplit} from "../../components/layout.ts";
-import {m, setDisplay, Signal} from "../../lib/utils.ts";
+import {m, Signal} from "../../lib/utils.ts";
+import {columnFrame} from "../frames.ts";
 
 type Request = {kind: t.Kind.JQ} & t.JQRequest;
 
@@ -77,22 +78,8 @@ export default function(
 
       const split = NSplit(el_editor_json, el_response, {direction: "horizontal", style: {minHeight: "0"}});
       unmounts.push(() => split.unmount());
-      const el_container = m("div", {
-        class: "h100",
-        style: {
-          display: "flex",
-          flexDirection: "column",
-        },
-      }, el_input_group, split.element);
-      unmounts.push(show_request.sub(function*() {
-        while (true) {
-          const show_request = yield;
-          split.leftVisible = show_request;
-          setDisplay(el_input_group, show_request);
-        }
-      }()));
+      columnFrame({el, inputGroup: el_input_group, split, show_request, unmounts});
       el_send.disabled = false;
-      el.replaceChildren(el_container);
     },
     push_history_entry(he) {
       update_response(he.response as t.JQResponse);

@@ -59,6 +59,8 @@ async function main() {
     runCommand(["bun", "run", "lint"]),
     runCommand(["bun", "run", "check:deps"]),
     runCommand(["bun", "run", "build"]),
+    // Same architecture gate locally and in the check.yml archlint job
+    runCommand(["bun", "scripts/archlint.ts"]),
     runDesignLint(),
   ]);
   const testEnvs: Record<string, Record<string, string>> = {

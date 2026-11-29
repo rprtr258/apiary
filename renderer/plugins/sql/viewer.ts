@@ -1,5 +1,6 @@
 import * as t from "@/types.ts";
-import {m, setDisplay, Signal} from "../../lib/utils.ts";
+import {m, Signal} from "../../lib/utils.ts";
+import {columnFrame} from "../frames.ts";
 import {api} from "../../api.ts";
 import {store} from "../../store.ts";
 import {NEmpty} from "../../components/dataview.ts";
@@ -196,19 +197,7 @@ export default function(
       );
 
       const split = NSplit(el_editor, el_response, {style: {minHeight: "0"}});
-      const el_split = split.element;
-      const el_container = m("div", {class: "h100", style: {
-        display: "flex",
-        flexDirection: "column",
-      }}, el_input_group, el_split);
-      unmounts.push(show_request.sub(function*() {
-        while (true) {
-          const show_request = yield;
-          split.leftVisible = show_request;
-          setDisplay(el_input_group, show_request);
-        }
-      }()));
-      el.replaceChildren(el_container);
+      columnFrame({el, inputGroup: el_input_group, split, show_request, unmounts});
     },
     push_history_entry(he: t.HistoryEntry) {
       push_response(he.response as t.SQLResponse);

@@ -244,6 +244,24 @@ export function NSelectInput(props: {
     window.removeEventListener("scroll", onWindowScroll, true);
   };
 
+  // Move the highlight dir steps to the next enabled item, wrapping at the
+  // ends (down from -1 starts at 0, up from -1 at the last item); an
+  // all-disabled list resets to no highlight.
+  function moveHighlight(dir: 1 | -1): void {
+    if (highlighted === -1) {
+      highlighted = dir === 1 ? -1 : items.length; // wrap ends: down starts at 0, up at last item
+    }
+    for (let i = 0; i < items.length; i++) {
+      highlighted = (highlighted + dir + items.length) % items.length;
+      if (!items[highlighted].disabled) {
+        break;
+      }
+    }
+    if (items[highlighted].disabled) {
+      highlighted = -1; // all items disabled
+    }
+  }
+
   refresh("");
 
   const el_input = m("input", {
@@ -271,19 +289,7 @@ export function NSelectInput(props: {
           open();
           return;
         }
-        const dir = e.key === "ArrowDown" ? 1 : -1;
-        if (highlighted === -1) {
-          highlighted = dir === 1 ? -1 : items.length; // wrap ends: down starts at 0, up at last item
-        }
-        for (let i = 0; i < items.length; i++) {
-          highlighted = (highlighted + dir + items.length) % items.length;
-          if (!items[highlighted].disabled) {
-            break;
-          }
-        }
-        if (items[highlighted].disabled) {
-          highlighted = -1; // all items disabled
-        }
+        moveHighlight(e.key === "ArrowDown" ? 1 : -1);
         render();
         return;
       }

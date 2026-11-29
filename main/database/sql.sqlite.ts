@@ -5,21 +5,23 @@ import {node} from "./sql_plan.ts";
 
 // Declared column type classified following SQLite's affinity rules
 // (https://www.sqlite.org/datatype3.html#determination_of_column_affinity),
-// with the user-facing specializations (BOOL/DATETIME/JSON) taking precedence
-// over the affinity keywords they contain. Undefined when no rule matches.
+// first match wins: the user-facing specializations (BOOL/DATETIME/JSON)
+// take precedence over the affinity keywords they contain.
+const COLUMN_TYPE_RULES: [string[], t.ColumnType][] = [
+  [["BOOL"], t.ColumnType.BOOLEAN],
+  [["DATE", "TIME"], t.ColumnType.TIME],
+  [["JSON"], t.ColumnType.JSON],
+  [["INT"], t.ColumnType.NUMBER],
+  [["CHAR", "CLOB", "TEXT", "BLOB"], t.ColumnType.STRING],
+  [["REAL", "FLOA", "DOUB", "DEC", "NUM"], t.ColumnType.NUMBER],
+];
+
 export function declaredColumnType(declared: string | null): t.ColumnType | undefined {
   if (declared === null)
     return undefined;
   const up = declared.toUpperCase();
-  if (up.includes("BOOL")) return t.ColumnType.BOOLEAN;
-  if (up.includes("DATE") || up.includes("TIME")) return t.ColumnType.TIME;
-  if (up.includes("JSON")) return t.ColumnType.JSON;
-  if (up.includes("INT")) return t.ColumnType.NUMBER;
-  if (up.includes("CHAR") || up.includes("CLOB") || up.includes("TEXT")) return t.ColumnType.STRING;
-  if (up.includes("BLOB")) return t.ColumnType.STRING;
-  if (up.includes("REAL") || up.includes("FLOA") || up.includes("DOUB")) return t.ColumnType.NUMBER;
-  if (up.includes("DEC") || up.includes("NUM")) return t.ColumnType.NUMBER;
-  return undefined;
+  const rule = COLUMN_TYPE_RULES.find(([keywords]) => keywords.some(k => up.includes(k)));
+  return rule === undefined ? undefined : rule[1];
 }
 
 // Value-shape fallback for columns without a declared type (expressions,

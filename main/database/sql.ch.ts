@@ -152,6 +152,32 @@ export function quoteIdent(s: string): string {
 const CH_ARROW = /^([\s│]*)([├└])(.*)$/;
 const CH_BAR = /^[\s│]*│(.*)$/;
 
+// ClickHouse 26.x prints an "Output: <columns>" list before the tree and
+// under every operator; kept as operator lines they yield a second root
+// (the pre-tree header) and the whole plan is discarded. As details the
+// per-operator ones attach to their operator; the header has no owner yet
+// and buildTree drops it.
+function chLineParsed(line: string, unit: number): PlanLine | undefined {
+  const arrow = CH_ARROW.exec(line);
+  if (arrow !== null) {
+    // The arrow marker occupies 3 columns (├/└ + dashes), details occupy
+    // one `│` column: both are part of the 3-column indent step.
+    const leading = arrow[1].length + 3;
+    const text = arrow[3].replace(/^─+/, "").trim();
+    return text === "" ? undefined : chLine(text, Math.floor(leading / unit));
+  }
+  const bar = CH_BAR.exec(line);
+  if (bar !== null) {
+    const text = bar[1].trim();
+    return text === "" ? undefined : {operator: false, text};
+  }
+  if (/^\s*Output: /.test(line))
+    return {operator: false, text: line.trim()};
+  // Plain line: the root in the box format, any operator in the legacy one.
+  const indent = line.length - line.trimStart().length;
+  return chLine(line.trim(), Math.floor(indent / unit));
+}
+
 export function parsePlan(raw: string): t.SQLPlan | undefined {
   const hasBox = /[│├└]/.test(raw);
   const unit = hasBox ? 3 : 2;
@@ -159,62 +185,38 @@ export function parsePlan(raw: string): t.SQLPlan | undefined {
   for (const line of raw.split("\n")) {
     if (line.trim() === "")
       continue;
-    const arrow = CH_ARROW.exec(line);
-    const bar = CH_BAR.exec(line);
-    if (arrow !== null) {
-      // The arrow marker occupies 3 columns (├/└ + dashes), details occupy
-      // one `│` column: both are part of the 3-column indent step.
-      const leading = arrow[1].length + 3;
-      const text = arrow[3].replace(/^─+/, "").trim();
-      if (text !== "")
-        lines.push(chLine(text, Math.floor(leading / unit)));
-      continue;
-    }
-    if (bar !== null) {
-      const text = bar[1].trim();
-      if (text !== "")
-        lines.push({operator: false, text});
-      continue;
-    }
-    // ClickHouse 26.x prints an "Output: <columns>" list before the tree and
-    // under every operator; kept as operator lines they yield a second root
-    // (the pre-tree header) and the whole plan is discarded. As details the
-    // per-operator ones attach to their operator; the header has no owner yet
-    // and buildTree drops it.
-    if (/^\s*Output: /.test(line)) {
-      lines.push({operator: false, text: line.trim()});
-      continue;
-    }
-    // Plain line: the root in the box format, any operator in the legacy one.
-    const indent = line.length - line.trimStart().length;
-    lines.push(chLine(line.trim(), Math.floor(indent / unit)));
+    const parsed = chLineParsed(line, unit);
+    if (parsed !== undefined)
+      lines.push(parsed);
   }
   return buildTree(lines);
 }
 
-function chLine(text: string, depth: number): PlanLine {
-  // "Sorting (Sorting for ORDER BY)" -> title "Sorting", description "Sorting
-  // for ORDER BY" (kept without the outer parens).
+// Splits "Sorting (Sorting for ORDER BY)" into the title and the balanced-
+// paren description that must extend to the end of the line; anything else
+// keeps the whole text as the title. The description is kept without the
+// outer parens.
+function titleDescription(text: string): {title: string, description: string | null} {
   const open = text.indexOf("(");
-  let title = text;
-  let description: string | null = null;
-  if (open >= 0) {
-    let depthParen = 0;
-    for (let i = open; i < text.length; i++) {
-      if (text[i] === "(")
-        depthParen++;
-      else if (text[i] === ")") {
-        depthParen--;
-        if (depthParen === 0) {
-          if (i === text.length - 1) {
-            title = text.slice(0, open).trim();
-            description = text.slice(open + 1, i).trim();
-          }
-          break;
-        }
-      }
+  if (open < 0)
+    return {title: text, description: null};
+  let depthParen = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === "(") {
+      depthParen++;
+    } else if (text[i] === ")") {
+      depthParen--;
+      if (depthParen === 0)
+        return i === text.length - 1
+          ? {title: text.slice(0, open).trim(), description: text.slice(open + 1, i).trim()}
+          : {title: text, description: null};
     }
   }
+  return {title: text, description: null};
+}
+
+function chLine(text: string, depth: number): PlanLine {
+  const {title, description} = titleDescription(text);
   const n = node(title);
   if (description !== null)
     n.details.push(description);

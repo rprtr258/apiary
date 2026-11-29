@@ -254,8 +254,9 @@ export default function PlanDiagram(el: HTMLElement): {
     // Measure only nodes without a cached size, and keep all writes ahead of
     // all reads (two layout passes total): a write/read interleave would
     // force one full document layout per read.
-    const probes = [...expanded].filter(n => !sizeCache.has(n)).map(probe);
-    if (probes.length > 0) {
+    const measure = (probes: {n: t.SQLPlanNode, body: HTMLElement, scroll: HTMLDivElement | null}[]): void => {
+      if (probes.length === 0)
+        return;
       measurer.replaceChildren(...probes.map(p => p.body));
       for (const p of probes) {
         if (p.scroll !== null)
@@ -274,7 +275,8 @@ export default function PlanDiagram(el: HTMLElement): {
       for (const [i, p] of probes.entries())
         sizeCache.set(p.n, {w: widths[i], h: NODE_H + Math.max(p.body.offsetHeight, 1)});
       measurer.replaceChildren();
-    }
+    };
+    measure([...expanded].filter(n => !sizeCache.has(n)).map(probe));
     for (const n of expanded) {
       if (!bodies.has(n))
         probe(n);
@@ -285,8 +287,7 @@ export default function PlanDiagram(el: HTMLElement): {
       expanded.has(n) ? sizeCache.get(n) ?? {w: NODE_W, h: NODE_H} : {w: NODE_W, h: NODE_H};
     const {nodes, width, height} = layoutPlan(currentPlan, sizeOf);
     const byId = new Map(nodes.map(p => [p.id, p]));
-    edgesGroup.replaceChildren(...nodes.filter((p): p is Placed & {parent: number} => p.parent !== undefined).map(p => {
-      const parent = byId.get(p.parent)!;
+    const edgePath = (p: Placed, parent: Placed): SVGPathElement => {
       const x1 = parent.x + parent.w / 2;
       const y1 = parent.y + parent.h;
       const x2 = p.x + p.w / 2;
@@ -298,8 +299,9 @@ export default function PlanDiagram(el: HTMLElement): {
         stroke: "var(--faint)",
         "stroke-width": 1.5,
       });
-    }));
-    nodesGroup.replaceChildren(...nodes.map(p => {
+    };
+    edgesGroup.replaceChildren(...nodes.filter((p): p is Placed & {parent: number} => p.parent !== undefined).map(p => edgePath(p, byId.get(p.parent)!)));
+    const nodeGroup = (p: Placed): SVGGElement => {
       const isExpanded = expanded.has(p.n);
       const rect = s("rect", {
         x: String(p.x),
@@ -341,7 +343,8 @@ export default function PlanDiagram(el: HTMLElement): {
         render();
       });
       return g;
-    }));
+    };
+    nodesGroup.replaceChildren(...nodes.map(nodeGroup));
     // Re-render rebuilds the bodies, so restore detail scroll positions.
     for (const [n, div] of scrolls)
       div.scrollTop = scrollTops.get(n) ?? 0;

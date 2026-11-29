@@ -5,7 +5,8 @@ import {NEmpty} from "../../components/dataview.ts";
 import {NSplit} from "../../components/layout.ts";
 import ViewJSON from "../../components/ViewJSON.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
-import {m, Signal, setDisplay, signal} from "../../lib/utils.ts";
+import {m, Signal, signal} from "../../lib/utils.ts";
+import {columnFrame} from "../frames.ts";
 
 type Request = {kind: t.Kind.REDIS} & t.RedisRequest;
 
@@ -86,21 +87,7 @@ export default function(
 
       const split = NSplit(el_editor_json, el_response, {direction: "horizontal"});
       unmounts.push(() => split.unmount());
-      const el_container = m("div", {
-        class: "h100",
-        style: {
-          display: "flex",
-          flexDirection: "column",
-        },
-      }, el_input_group, split.element);
-      unmounts.push(show_request.sub(function*() {
-        while (true) {
-          const show_request = yield;
-          split.leftVisible = show_request;
-          setDisplay(el_input_group, show_request);
-        }
-      }()));
-      el.replaceChildren(el_container);
+      columnFrame({el, inputGroup: el_input_group, split, show_request, unmounts});
     },
     push_history_entry(he: t.HistoryEntry) {
       response.value = he.response as t.RedisResponse;

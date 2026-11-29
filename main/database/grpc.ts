@@ -119,35 +119,35 @@ function loadRootFromDescriptorByte(blob: Uint8Array): protobuf.Root {
   return RootCtor.fromDescriptor(setBytes);
 }
 
+// Scalar field types map to JSON schema types; enum and bytes surface as
+// strings (their values arrive stringified from protobufjs toObject), and
+// message fields resolve separately (null = not a scalar, resolved by the
+// caller via resolvedType).
+const num: JSONSchema = {type: "number"};
+const int: JSONSchema = {type: "integer"};
+const str: JSONSchema = {type: "string"};
+const SCALAR_FIELD_TYPES: Record<string, JSONSchema | null> = {
+  double: num,
+  float: num,
+  int32: int,
+  int64: int,
+  uint32: int,
+  uint64: int,
+  sint32: int,
+  sint64: int,
+  fixed32: int,
+  fixed64: int,
+  sfixed32: int,
+  sfixed64: int,
+  bool: str,
+  string: str,
+  bytes: str,
+  enum: str,
+  message: null,
+};
+
 function fieldTypeToSchemaType(field: protobuf.Field): JSONSchema | null {
-  switch (field.type) {
-  case "double":
-  case "float":
-    return {type: "number"};
-  case "int32":
-  case "int64":
-  case "uint32":
-  case "uint64":
-  case "sint32":
-  case "sint64":
-  case "fixed32":
-  case "fixed64":
-  case "sfixed32":
-  case "sfixed64":
-    return {type: "integer"};
-  case "bool":
-    return {type: "string"};
-  case "string":
-    return {type: "string"};
-  case "bytes":
-    return {type: "string"};
-  case "enum":
-    return {type: "string"};
-  case "message":
-    return null;
-  default:
-    return null;
-  }
+  return SCALAR_FIELD_TYPES[field.type] ?? null;
 }
 
 function convertMessageToSchema(msgType: protobuf.Type): JSONSchema {
@@ -200,6 +200,60 @@ function newFake(js: JSONSchema): JSONValue {
   }
 }
 
+
+// One unary call over a fresh client: merges the request metadata, applies
+// the deadline, and resolves from the "status" handler - grpc-js emits it
+// only after the response callback has run, so trailers are known at resolve
+// time while the callback merely records the response body text.
+function unaryCall<Payload, Response>(
+  spec: {
+    target: string,
+    methodPath: string,
+    kv: KV[],
+    deadlineMs: number,
+    payload: Payload,
+    serialize: (value: Payload) => Buffer,
+    deserialize: (data: Buffer) => Response,
+    responseText: (response: Response | undefined) => string,
+  },
+): Promise<GRPCResponse> {
+  const client = new grpc.Client(spec.target, grpc.credentials.createInsecure());
+
+  const grpcMetadata = new grpc.Metadata();
+  for (const entry of spec.kv) {
+    grpcMetadata.add(entry.key, entry.value);
+  }
+
+  const deadline = Date.now() + spec.deadlineMs;
+
+  return new Promise<GRPCResponse>((resolve, _reject) => {
+    let initialMetadata: KV[] = [];
+    let responseStr = "";
+
+    client.makeUnaryRequest(
+      spec.methodPath,
+      spec.serialize,
+      spec.deserialize,
+      spec.payload,
+      grpcMetadata,
+      {deadline},
+      (error, response) => {
+        client.close();
+        responseStr = error !== null
+          ? (error.details !== "" ? error.details : error.message)
+          : spec.responseText(response);
+      },
+    ).on("metadata", (md: grpc.Metadata) => {
+      initialMetadata = metadataToKV(md);
+    }).on("status", (status: grpc.StatusObject) => {
+      resolve({
+        response: responseStr,
+        code: status.code,
+        metadata: [...initialMetadata, ...metadataToKV(status.metadata)],
+      });
+    });
+  });
+}
 
 /**
  * Send a gRPC request to the target server using reflection-based protobuf
@@ -281,55 +335,25 @@ export async function send(request: GRPCRequest): Promise<GRPCResponse> {
     };
   }
 
-  const client = new grpc.Client(request.target, grpc.credentials.createInsecure());
-
-  const grpcMetadata = new grpc.Metadata();
-  for (const kv of request.metadata) {
-    grpcMetadata.add(kv.key, kv.value);
-  }
-
-  const methodPath = `/${request.method}`;
-  const deadline = Date.now() + deadlineMs;
-
-  return new Promise<GRPCResponse>((resolve, _reject) => {
-    let initialMetadata: KV[] = [];
-    // grpc-js emits "status" only after the response callback has run, so the
-    // callback just records the response and the promise resolves from the
-    // status handler where trailers are known.
-    let responseStr = "";
-
-    client.makeUnaryRequest(
-      methodPath,
-      (req: Record<string, unknown>): Buffer => Buffer.from(inputType.encode(req).finish()),
-      (data: Buffer): Record<string, unknown> => {
-        const decoded = outputType.decode(data);
-        return outputType.toObject(decoded, {
-          longs: String,
-          enums: String,
-          bytes: String,
-          defaults: true,
-          arrays: true,
-          objects: true,
-        });
-      },
-      parsedPayload,
-      grpcMetadata,
-      {deadline},
-      (error, response) => {
-        client.close();
-        responseStr = error !== null
-          ? (error.details !== "" ? error.details : error.message)
-          : (response !== undefined ? JSON.stringify(response) : "");
-      },
-    ).on("metadata", (md: grpc.Metadata) => {
-      initialMetadata = metadataToKV(md);
-    }).on("status", (status: grpc.StatusObject) => {
-      resolve({
-        response: responseStr,
-        code: status.code,
-        metadata: [...initialMetadata, ...metadataToKV(status.metadata)],
+  return unaryCall({
+    target: request.target,
+    methodPath: `/${request.method}`,
+    kv: request.metadata,
+    deadlineMs,
+    payload: parsedPayload,
+    serialize: (req): Buffer => Buffer.from(inputType.encode(req).finish()),
+    deserialize: (data: Buffer): Record<string, unknown> => {
+      const decoded = outputType.decode(data);
+      return outputType.toObject(decoded, {
+        longs: String,
+        enums: String,
+        bytes: String,
+        defaults: true,
+        arrays: true,
+        objects: true,
       });
-    });
+    },
+    responseText: response => (response === undefined ? "" : JSON.stringify(response)),
   });
 }
 
@@ -340,44 +364,15 @@ export async function send(request: GRPCRequest): Promise<GRPCResponse> {
 async function sendGRPCFallback(request: GRPCRequest): Promise<GRPCResponse> {
   const deadlineMs = 10000;
 
-  const client = new grpc.Client(request.target, grpc.credentials.createInsecure());
-
-  const grpcMetadata = new grpc.Metadata();
-  for (const kv of request.metadata) {
-    grpcMetadata.add(kv.key, kv.value);
-  }
-
-  const methodPath = `/${request.method}`;
-  const deadline = Date.now() + deadlineMs;
-
-  return new Promise<GRPCResponse>((resolve, _reject) => {
-    let initialMetadata: KV[] = [];
-    // Same as send(): resolve from the status handler, which grpc-js emits
-    // after the response callback, so trailers are known at resolve time.
-    let responseStr = "";
-
-    client.makeUnaryRequest(
-      methodPath,
-      (val: Buffer) => val,
-      (val: Buffer) => val,
-      Buffer.from(request.payload, "utf-8"),
-      grpcMetadata,
-      {deadline},
-      (error, response) => {
-        client.close();
-        responseStr = error !== null
-          ? (error.details !== "" ? error.details : error.message)
-          : (response instanceof Buffer ? response.toString("utf-8") : JSON.stringify(response));
-      },
-    ).on("metadata", (md: grpc.Metadata) => {
-      initialMetadata = metadataToKV(md);
-    }).on("status", (status: grpc.StatusObject) => {
-      resolve({
-        response: responseStr,
-        code: status.code,
-        metadata: [...initialMetadata, ...metadataToKV(status.metadata)],
-      });
-    });
+  return unaryCall({
+    target: request.target,
+    methodPath: `/${request.method}`,
+    kv: request.metadata,
+    deadlineMs,
+    payload: Buffer.from(request.payload, "utf-8"),
+    serialize: (value: Buffer): Buffer => value,
+    deserialize: (val: Buffer): Buffer => val,
+    responseText: response => (response instanceof Buffer ? response.toString("utf-8") : JSON.stringify(response)),
   });
 }
 
@@ -431,6 +426,19 @@ export async function grpcMethods(target: string): Promise<Record<string, string
 }
 
 
+// The method's request type name, searched across every file descriptor blob
+// the server exposes; undefined when no blob exposes the method.
+function requestTypeName(fdsBlobs: Uint8Array[], serviceFull: string, methodName: string): string | undefined {
+  for (const blob of fdsBlobs) {
+    const root = loadRootFromDescriptorByte(blob);
+    const svc = root.lookupService(serviceFull);
+    const methodDef = svc.methodsArray.find(m => m.name === methodName);
+    if (methodDef !== undefined)
+      return methodDef.requestType;
+  }
+  return undefined;
+}
+
 /**
  * Generate a fake JSON payload for a gRPC method.
  *
@@ -453,18 +461,7 @@ export async function grpcQueryFake(
   try {
     const fdsBlobs = await getFileDescriptorSetBytes(target, serviceFull, deadlineMs);
 
-    let inputTypeName: string | undefined;
-
-    for (const blob of fdsBlobs) {
-      const root = loadRootFromDescriptorByte(blob);
-      const svc = root.lookupService(serviceFull);
-      const methodDef = svc.methodsArray.find(m => m.name === methodName);
-      if (methodDef !== undefined) {
-        inputTypeName = methodDef.requestType;
-        break;
-      }
-    }
-
+    const inputTypeName = requestTypeName(fdsBlobs, serviceFull, methodName);
     if (inputTypeName === undefined) {
       return JSON.stringify({error: `Method "${method}" not found on server`}, null, 2);
     }
@@ -505,18 +502,7 @@ export async function grpcQueryValidate(
 
   const fdsBlobs = await getFileDescriptorSetBytes(target, serviceFull, deadlineMs);
 
-  let inputTypeName: string | undefined;
-
-  for (const blob of fdsBlobs) {
-    const root = loadRootFromDescriptorByte(blob);
-    const svc = root.lookupService(serviceFull);
-    const methodDef = svc.methodsArray.find(m => m.name === methodName);
-    if (methodDef !== undefined) {
-      inputTypeName = methodDef.requestType;
-      break;
-    }
-  }
-
+  const inputTypeName = requestTypeName(fdsBlobs, serviceFull, methodName);
   if (inputTypeName === undefined) {
     throw new Error(`Method "${method}" not found on server`);
   }
