@@ -260,6 +260,6 @@ def calculate_total(items):
 
 ## Next Steps
 
-- Learn about [JQ transformations](/guide/jq) for processing JSON before diffing
-- Explore [Markdown editing](/guide/markdown) for documentation comparisons
-- Check [HTTPSource](/guide/httpsource) for importing API specifications
+- Learn about [JQ transformations](./jq.md) for processing JSON before diffing
+- Explore [Markdown editing](./markdown.md) for documentation comparisons
+- Check [HTTPSource](./httpsource.md) for importing API specifications

@@ -18,12 +18,12 @@ shared/types.ts               # Kind enum, <Kind>Request / <Kind>Response types,
 main/database/<kind>.ts       # Plugin implementation: send + EmptyRequest
 main/database/<kind>.test.ts  # Plugin unit tests
 main/api.ts                   # emptyRequestForKind + Perform dispatch (or a sub-API namespace)
-main/db.ts                    # JSON DB — no changes needed for new kinds (see step 6)
+main/db.ts                    # JSON DB — no changes needed for new kinds (see section 6)
 main.ts                       # ipcMain.handle(...) per channel
 preload.ts                    # ipcRenderer.invoke(...) mirror, exposed via contextBridge
 global.d.ts                   # Api interface — the typed IPC contract
 renderer/plugins/<kind>/viewer.ts   # UI factory (default export) + colocated component test
-renderer/plugins/<kind>/index.ts    # Plugin module: frame, root (kind badge), menus, source cache (see step 7)
+renderer/plugins/<kind>/index.ts    # Plugin module: frame, root (kind badge), menus, source cache (see section 7)
 renderer/plugins/index.ts           # Central registry — register the new plugin here
 renderer/App.ts               # panelkaFactory (kind → plugin.frame dispatch)
 ```
@@ -55,7 +55,7 @@ export type KindTypes = {
 };
 ```
 
-The `response` field is what makes a kind performable and draftable: `RequestData`, `HistoryEntry`, `DraftableKind` and the db storage envelope all derive from the `KindTypes` table. Source kinds (like SQLSource, HTTPSource, MCP) have a row without `response` — their data is fetched on demand through dedicated IPC endpoints, and they expose their browsable items through their plugin (step 7).
+The `response` field is what makes a kind performable and draftable: `RequestData`, `HistoryEntry`, `DraftableKind` and the db storage envelope all derive from the `KindTypes` table. Source kinds (like SQLSource, HTTPSource, MCP) have a row without `response` — their data is fetched on demand through dedicated IPC endpoints, and they expose their browsable items through their plugin (section 7).
 
 ### 2. Backend Plugin (`main/database/example.ts`)
 

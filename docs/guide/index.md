@@ -16,9 +16,9 @@ Apiary brings together multiple request types into a single unified interface. I
 
 ## Getting Started
 
-1. [Installation](/guide/installation) - Download or build Apiary
-2. [Usage](/guide/usage) - Basic usage and interface overview
-3. [Request Types](/guide/http) - Learn about each supported request type
+1. [Installation](./installation.md) - Download or build Apiary
+2. [Usage](./usage.md) - Basic usage and interface overview
+3. [Request Types](./http.md) - Learn about each supported request type
 
 ## Why Apiary?
 
@@ -40,4 +40,4 @@ Apiary is built with:
 
 ## Next Steps
 
-Proceed to [Installation](/guide/installation) to get started with Apiary.
+Proceed to [Installation](./installation.md) to get started with Apiary.

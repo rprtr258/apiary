@@ -107,4 +107,4 @@ brew upgrade apiary
 
 ## Next Steps
 
-Now that Apiary is installed, check out the [Usage](/guide/usage) guide to learn how to use the application.
+Now that Apiary is installed, check out the [Usage](./usage.md) guide to learn how to use the application.

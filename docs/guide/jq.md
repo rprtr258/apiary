@@ -127,4 +127,4 @@ JQ can be used as a post-processing step for any JSON response:
 
 ## Next Steps
 
-Learn about other request types like [HTTP](/guide/http) and [SQL](/guide/sql).
+Learn about other request types like [HTTP](./http.md) and [SQL](./sql.md).

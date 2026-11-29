@@ -40,6 +40,8 @@ features:
 
 ---
 
+# Apiary
+
 ## Quick Start
 
 ### Download Pre-built Binaries
@@ -140,7 +142,7 @@ bun run dist
 
 ## Screenshots
 
-![](/public/screenshot.png)
+![](./assets/screenshot.png)
 
 ## Contributing
 

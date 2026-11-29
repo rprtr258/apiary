@@ -6,7 +6,7 @@ This guide covers the basics of using Apiary's interface and features.
 
 When you first open Apiary, you'll see the main interface divided into several areas:
 
-![](/public/screenshot.png)
+![](../assets/screenshot.png)
 
 ```
 ┌────────────────┬────────────────────────────────────────────┐
@@ -168,12 +168,12 @@ Press `Ctrl+Shift+P` to open the command palette, which lets you quickly access 
 
 Explore the specific request type guides to learn more about each feature:
 
-- [HTTP Requests](/guide/http)
-- [SQL Queries](/guide/sql)
-- [gRPC Calls](/guide/grpc)
-- [Redis Commands](/guide/redis)
-- [JQ Transformations](/guide/jq)
-- [Markdown Documents](/guide/markdown)
-- [Diff Comparisons](/guide/diff)
-- [SQLSource](/guide/sqlsource)
-- [HTTPSource](/guide/httpsource)
+- [HTTP Requests](./http.md)
+- [SQL Queries](./sql.md)
+- [gRPC Calls](./grpc.md)
+- [Redis Commands](./redis.md)
+- [JQ Transformations](./jq.md)
+- [Markdown Documents](./markdown.md)
+- [Diff Comparisons](./diff.md)
+- [SQLSource](./sqlsource.md)
+- [HTTPSource](./httpsource.md)

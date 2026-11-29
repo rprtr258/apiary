@@ -11,7 +11,7 @@ A desktop API client that speaks HTTP, SQL, gRPC, Redis, and more - all in one w
 - **JSON database.** Your requests and responses live in a simple `db.json` file - easy to version-control, diff, and backup.
 - **Vanilla TypeScript.** Built with Electron and CodeMirror. No React, no Vue, no framework overhead.
 
-![](docs/public/screenshot.png)
+![](docs/assets/screenshot.png)
 
 ## Getting started
 

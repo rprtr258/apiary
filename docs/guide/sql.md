@@ -144,5 +144,5 @@ Enable transaction mode to execute multiple queries within a single transaction.
 
 ## Next Steps
 
-- Learn about [SQLSource](/guide/sqlsource) for browsing database schemas
-- Explore [JQ transformations](/guide/jq) for processing query results as JSON
+- Learn about [SQLSource](./sqlsource.md) for browsing database schemas
+- Explore [JQ transformations](./jq.md) for processing query results as JSON

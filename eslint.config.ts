@@ -6,15 +6,19 @@ import stylistic from "@stylistic/eslint-plugin";
 import importPlugin from "eslint-plugin-import";
 import jest from "eslint-plugin-jest";
 import personal, {mdParser} from "@rprtr258/eslint-rules";
+import md from "@rprtr258/eslint-rules/markdown";
 
 export default defineConfig([
+  // Generated (build/vitess-js) and vendored agent-tooling (`.pi`) content: not project code.
+  {ignores: ["build/", ".pi/"]},
   {
     files: ["**/*.{ts}"],
     plugins: {js},
     ...js.configs.recommended,
     languageOptions: {globals: globals.browser},
   },
-  tseslint.configs.recommendedTypeChecked,
+  // Scoped to ts files: typed rules crash under the md noop parser, which has no type info.
+  ...tseslint.configs.recommendedTypeChecked.map(config => ({...config, files: ["**/*.ts", "*.ts"]})),
   {
     files: ["**/*.ts", "*.ts"],
     languageOptions: {
@@ -26,6 +30,7 @@ export default defineConfig([
     },
   },
   {
+    files: ["**/*.ts", "*.ts"],
     plugins: {
       "@rprtr258": personal,
       "@stylistic": stylistic,
@@ -162,7 +167,9 @@ export default defineConfig([
   },
   {
     files: ["**/*.md"],
+    plugins: {"@rprtr258": personal},
     languageOptions: {parser: mdParser},
     rules: {"@rprtr258/comment-hygiene": ["error", {prose: true}]},
   },
+  ...md,
 ]);

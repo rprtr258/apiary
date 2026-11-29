@@ -102,7 +102,6 @@ def hello():
 | Live Preview | ✅ |
 | Export | ✅ |
 | Diagrams | ⏳ |
-```
 
 ## Integration with Files
 
@@ -138,4 +137,4 @@ Draft blog posts with proper formatting and preview.
 
 ## Next Steps
 
-Explore other request types like [HTTP](/guide/http) and [JQ](/guide/jq).
+Explore other request types like [HTTP](./http.md) and [JQ](./jq.md).

@@ -10,7 +10,7 @@ SQLSource allows you to import an entire database schema as a browsable collecti
 
 ## Database Connection
 
-Same connection options as regular SQL requests (see [SQL Queries](/guide/sql)).
+Same connection options as regular SQL requests (see [SQL Queries](./sql.md)).
 
 ## Schema Import
 
@@ -122,4 +122,4 @@ Prepare data for migration between systems.
 
 ## Next Steps
 
-Learn about other datasource types like [HTTPSource](/guide/httpsource).
+Learn about other datasource types like [HTTPSource](./httpsource.md).

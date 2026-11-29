@@ -46,7 +46,7 @@ Example for a simple message:
 }
 ```
 
-## Metadata
+## Request Metadata
 
 Add gRPC metadata as key-value pairs for headers like authentication tokens.
 
@@ -100,4 +100,4 @@ View past calls and responses in the history panel.
 
 ## Next Steps
 
-Explore other request types like [HTTP](/guide/http) and [SQL](/guide/sql).
+Explore other request types like [HTTP](./http.md) and [SQL](./sql.md).

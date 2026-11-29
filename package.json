@@ -14,7 +14,7 @@
     "build:wasm": "bun scripts/build-wasm.ts",
     "build:icon": "bun scripts/build-icon.ts",
     "preview": "vite preview",
-    "lint": "eslint '**/*.{ts,json}' && knip",
+    "lint": "eslint '**/*.{ts,json,md}' && knip",
     "lint:fix": "eslint --fix '**/*.{ts,json}'",
     "check:deps": "bun scripts/check-runtime-deps.ts",
     "ci": "bun run scripts/ci.ts",

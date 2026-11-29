@@ -27,7 +27,7 @@ For older versions and release notes, visit the [GitHub Releases](https://github
 
 ## Building from Source
 
-If you prefer to build Apiary from source, see the [Building from Source](/guide/installation#building-from-source) section in the installation guide.
+If you prefer to build Apiary from source, see the [Building from Source](./guide/installation.md#building-from-source) section in the installation guide.
 
 ## System Requirements
 
@@ -66,7 +66,7 @@ Installs the AppImage on Linux and the app bundle on macOS. Windows is not avail
    ./apiary-linux-x86_64.AppImage
    ```
 
-### Windows
+### Windows (manual)
 
 1. Download the `.exe` file
 2. Double-click to run
@@ -74,4 +74,4 @@ Installs the AppImage on Linux and the app bundle on macOS. Windows is not avail
 
 ## Next Steps
 
-After installing Apiary, check out the [Usage](/guide/usage) guide to get started.
+After installing Apiary, check out the [Usage](./guide/usage.md) guide to get started.

@@ -130,4 +130,4 @@ Share imported HTTPSource configurations with team members.
 
 ## Next Steps
 
-Learn about other datasource types like [SQLSource](/guide/sqlsource).
+Learn about other datasource types like [SQLSource](./sqlsource.md).

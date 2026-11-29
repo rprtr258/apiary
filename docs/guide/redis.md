@@ -107,4 +107,4 @@ Monitor Redis server metrics:
 
 ## Next Steps
 
-Learn about other request types like [HTTP](/guide/http) and [gRPC](/guide/grpc).
+Learn about other request types like [HTTP](./http.md) and [gRPC](./grpc.md).

@@ -55,7 +55,7 @@ Source metadata (SQL tables, OpenAPI endpoints, MCP tools) is fetched on demand 
 // - ensureFresh(ids) fetches only entries that are stale or missing (in-flight entries are skipped)
 ```
 
-Each source kind owns its cache (kind-private, in `renderer/plugins/<kind>/item.ts` — MCP has three) and serves it to the sidebar through its root item's `children: () => listChildren(cache, id, toItem)` thunk; adding a new source kind with browsable metadata means adding a plugin whose `root` returns such a listing and registering it in `renderer/plugins/index.ts` (see `docs/dev/ADDING_NEW_PLUGINS.md` step 7).
+Each source kind owns its cache (kind-private, in `renderer/plugins/<kind>/item.ts` — MCP has three) and serves it to the sidebar through its root item's `children: () => listChildren(cache, id, toItem)` thunk; adding a new source kind with browsable metadata means adding a plugin whose `root` returns such a listing and registering it in `renderer/plugins/index.ts` (see section 7 of `docs/dev/ADDING_NEW_PLUGINS.md`).
 
 ## Debounced auto-update
 

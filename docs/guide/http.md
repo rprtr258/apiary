@@ -125,5 +125,5 @@ Binary data can be viewed as:
 
 ## Next Steps
 
-- Learn about [HTTPSource](/guide/httpsource) for importing OpenAPI specs
-- Explore [JQ transformations](/guide/jq) for processing JSON responses
+- Learn about [HTTPSource](./httpsource.md) for importing OpenAPI specs
+- Explore [JQ transformations](./jq.md) for processing JSON responses
