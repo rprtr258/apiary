@@ -5,6 +5,7 @@ import {NEmpty} from "../../components/dataview.ts";
 import ViewJSON from "../../components/ViewJSON.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
 import {NSplit} from "../../components/layout.ts";
+import {useRequest} from "../../hooks/useRequest.ts";
 import {m, Signal} from "../../lib/utils.ts";
 import {columnFrame} from "../frames.ts";
 
@@ -30,6 +31,10 @@ export default function(
     on: {click: on.send},
     disabled: true,
   }, "Send");
+  const requestHook = useRequest<t.JQRequest>({initialRequest: {
+    query: "",
+    json: "",
+  }, on: {update: on.update}});
   const el_query_input = NInput({
     placeholder: "JQ query",
     status: jqerror !== undefined ? "error" : "success",
@@ -38,8 +43,11 @@ export default function(
   }).el;
   function update_request(patch: Partial<t.JQRequest>): void {
     el_send.disabled = true;
-    on.update(patch).then(() => {
+    requestHook.update(patch).finally(() => {
       el_send.disabled = false;
+    }).catch(() => {
+      el_query_input.value = requestHook.requestSignal.value.query;
+      // TODO: json editor not re-synced (EditorJSON exposes no update API)
     });
   }
 
@@ -65,6 +73,7 @@ export default function(
   return {
     loaded: (r: t.Request) => {
       const request = r as Request;
+      requestHook.requestSignal.value = request;
       el_query_input.value = request.query;
 
       const {el: el_editor_json, destroy} = EditorJSON({

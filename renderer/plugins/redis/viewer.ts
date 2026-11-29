@@ -5,6 +5,7 @@ import {NEmpty} from "../../components/dataview.ts";
 import {NSplit} from "../../components/layout.ts";
 import ViewJSON from "../../components/ViewJSON.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
+import {useRequest} from "../../hooks/useRequest.ts";
 import {m, Signal, signal} from "../../lib/utils.ts";
 import {columnFrame} from "../frames.ts";
 
@@ -30,6 +31,10 @@ export default function(
     on: {click: on.send},
     disabled: false,
   }, "Send");
+  const requestHook = useRequest<t.RedisRequest>({initialRequest: {
+    dsn: "",
+    query: "",
+  }, on: {update: on.update}});
   const response = signal<t.RedisResponse | undefined>(undefined);
   const dsnInput = NInput({
     style: {
@@ -43,8 +48,11 @@ export default function(
   const unmounts: (() => void)[] = [() => el_view_response_body.unmount()];
   function update_request(patch: Partial<t.RedisRequest>): void {
     el_send.disabled = true;
-    on.update(patch).then(() => {
+    requestHook.update(patch).finally(() => {
       el_send.disabled = false;
+    }).catch(() => {
+      dsnInput.value = requestHook.requestSignal.value.dsn;
+      // TODO: query editor not re-synced on failed persist (EditorJSON exposes no update API)
     });
   }
   const el_response = m("div", {class: "h100"});
@@ -76,7 +84,8 @@ export default function(
   return {
     loaded: (r: t.Request) => {
       const request = r as Request;
-      dsnInput.value = request.dsn;
+      requestHook.requestSignal.value = request;
+      dsnInput.value = requestHook.requestSignal.value.dsn;
 
       const {el: el_editor_json, destroy} = EditorJSON({
         class: "h100",
