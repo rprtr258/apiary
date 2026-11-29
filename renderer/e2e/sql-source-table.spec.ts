@@ -14,9 +14,6 @@ function createSqliteDatabase(file: string): void {
   db.close();
 }
 
-// SQL source created before the test's app session: seedDB writes db.json while
-// the app is running and the page fixture reloads, so the request was never
-// opened in this session.
 const sourceID = "e2e-sql-source-1";
 
 const test = base.extend<Pick<Fixtures, "seedDB">>({

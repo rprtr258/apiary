@@ -9,12 +9,11 @@ import {test as base} from "@playwright/test";
 // `bun run test:e2e` rebuilds first, so these artifacts are always fresh here.
 const main = path.join(process.cwd(), "dist-electron", "main.js");
 
-// One Electron app per worker instead of per test: launching dominates the
-// suite's runtime. Each test still starts pristine because seedDB rewrites
-// db.json (the app revalidates the file mtime on every IPC call, so an
-// external rewrite is picked up) and the page fixture clears the profile's
-// localStorage and reloads before the body.
+// Seed before launching Electron: rewriting a live db.json races with the
+// previous test's debounced writes. A separate profile also isolates localStorage.
 export type Fixtures = {
+  dir: string,
+  app: ElectronApplication,
   page: Page,
   // Per-test db.json contents; override to start a test with pre-seeded data.
   seedDB: (dir: string) => Promise<void>,
@@ -27,26 +26,21 @@ export type Fixtures = {
   deleteRequest: (kind: string, name: string) => Promise<void>,
 };
 
-export type WorkerFixtures = {
-  dir: string,
-  app: ElectronApplication,
-};
-
-export const test = base.extend<Fixtures, WorkerFixtures>({
-  dir: [async ({}, use) => {
-    // Fresh cwd per worker: db.json lives in the process working directory.
+export const test = base.extend<Fixtures>({
+  dir: async ({}, use) => {
     const dir = await mkdtemp(path.join(tmpdir(), "apiary-e2e-"));
     await use(dir);
     await rm(dir, {recursive: true, force: true}).catch(() => {});
-  }, {scope: "worker"}],
-  app: [async ({dir}, use) => {
+  },
+  app: async ({dir, seedDB}, use) => {
+    await seedDB(dir);
     const app = await electron.launch({
-      args: [main, "--no-sandbox"],
+      args: [main, "--no-sandbox", `--user-data-dir=${path.join(dir, "profile")}`],
       cwd: dir,
       env: {
         ...process.env,
         // Main process points db.json at the per-user app data dir unless overridden —
-        // send it to this worker's temp dir where seedDB writes db.json.
+        // send it to this test's temp dir where seedDB writes db.json.
         APIARY_DB_PATH: path.join(dir, "db.json"),
         // Silence the CSP warning so console-message assertions stay clean.
         ELECTRON_DISABLE_SECURITY_WARNINGS: "true",
@@ -54,7 +48,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     });
     await use(app);
     await app.close();
-  }, {scope: "worker"}],
+  },
   seedDB: async ({dir}, use) => {
     // Same shape load() produces for a missing db.json.
     await use(async () => {
@@ -80,21 +74,14 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       await page.click("text=Delete");
     });
   },
-  page: async ({app, dir, seedDB}, use) => {
+  page: async ({app}, use) => {
     const page = await app.firstWindow();
     // Wait for the app to mount, not just body: App.ts mounts asynchronously
     // (store.fetch().then(preApp)) and attaches the global keydown listener in
     // the same synchronous step that appends the app DOM — an app element being
     // present guarantees keyboard handlers are live. Without this, keys
     // dispatched right after launch race the mount and get dropped (flaky
-    // under xvfb/CI where startup timing differs). The same race applies after
-    // the per-test reload below.
-    await page.waitForSelector("select");
-    // Reset to a pristine per-test state: fresh db.json plus clean localStorage
-    // (expanded keys, layout tabs persist in the shared Electron profile).
-    await seedDB(dir);
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
+    // under xvfb/CI where startup timing differs).
     await page.waitForSelector("select");
     await use(page);
   },
