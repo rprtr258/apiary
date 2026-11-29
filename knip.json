@@ -26,6 +26,11 @@
   // entry files too (main/preload, scripts, sample servers) — exports must
   // be imported or tagged @public, not just reachable
   "includeEntryExports": true,
+  // White-box unit tests import module internals directly, but tests are out
+  // of the graph (below), so those exports look unused to knip; an in-file
+  // reference is proof of production use. Exports referenced only by tests
+  // still get flagged and are to be removed.
+  "ignoreExportsUsedInFile": true,
   // Files run directly rather than imported: the electron main/preload
   // pair (main.ts via the package.json "main" built output, preload.ts
   // referenced from main.ts as a built-output path), the standalone bun
@@ -39,16 +44,42 @@
     "scripts/mcp/*.ts",
     "main/database/mock_mcp_server.ts"
   ],
+  // Tests are not entry points: an export counts as used only when reachable
+  // from production code, not from a test. The bun plugin would auto-add
+  // **/*.{test,spec}.* (enabled by bun.lock / bun test scripts) and
+  // playwright the e2e specs and config; with both disabled their files
+  // leave the graph entirely and are ignored below
+  "bun": false,
+  "playwright": false,
   // Self-contained sub-packages with their own lockfiles (vitepress docs
   // site, dockerized gRPC demo) and agent tooling — analyzed against their
-  // own package.json, not the root one
-  "ignore": [".pi/**", "docs/**", "scripts/grpc/**"],
+  // own package.json, not the root one; plus everything test-only, which is
+  // out of the graph with the plugins above disabled
+  "ignore": [
+    ".pi/**",
+    "docs/**",
+    "scripts/grpc/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "renderer/e2e/**",
+    "renderer/test.setup.ts",
+    "renderer/test.flaky.ts",
+    "playwright.config.ts",
+    "main/database/mock_better_sqlite3.ts"
+  ],
   // System toolchain required by build-wasm/test-go, not an npm binary
   "ignoreBinaries": ["go"],
   // github-markdown-css is loaded via <link href="/node_modules/..."> in
   // index.html (knip doesn't parse html); protoc-gen-ts is referenced as a
-  // --plugin path in the gen:grpc script (knip only sees bare binary names)
-  "ignoreDependencies": ["github-markdown-css", "protoc-gen-ts"],
+  // --plugin path in the gen:grpc script (knip only sees bare binary names);
+  // the test runners' packages are only imported from the ignored test files
+  "ignoreDependencies": [
+    "github-markdown-css",
+    "protoc-gen-ts",
+    "@playwright/test",
+    "happy-dom",
+    "pg-connection-string"
+  ],
   // CWD-relative spawn argument in scripts/build.ts ("bun
   // scripts/build-wasm.ts" run from the repo root), not an import
   // specifier

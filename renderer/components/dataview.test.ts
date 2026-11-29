@@ -1,6 +1,5 @@
 import {describe, test, expect} from "bun:test";
-import {m} from "../lib/utils.ts";
-import {NTree, NTag, NEmpty, NList, NListItem, Json, TagType, tagColors} from "./dataview.ts";
+import {NTree, NTag, NEmpty, TagType, tagColors} from "./dataview.ts";
 import {TreeOption} from "./dataview.ts";
 
 // NTree renders one flat row element per visible option; happy-dom has no
@@ -176,26 +175,6 @@ describe("NTree drag marker", () => {
   });
 });
 
-describe("Json component", () => {
-  test.each([
-    ["renders JSON data as formatted string", {name: "test", value: 42, nested: {foo: "bar"}}, `{
-  "name": "test",
-  "value": 42,
-  "nested": {
-    "foo": "bar"
-  }
-}`],
-    ["handles string value", "test string", `"test string"`],
-    ["handles number value", 123, `123`],
-    ["handles boolean value", true, `true`],
-    ["handles null value", null, `null`],
-  ])("%s", (_name, data, output) => {
-    const component = Json(data);
-    expect(component.tagName).toBe("PRE");
-    expect(component.textContent).toBe(output);
-  });
-});
-
 describe("NTag component", () => {
   test.each([
     ["success", "Success", "var(--green)"],
@@ -282,45 +261,5 @@ describe("NEmpty component", () => {
     expect(h1).not.toBeNull();
     expect(h1!.textContent).toContain("404");
     expect(h1!.textContent).toContain("Not Found");
-  });
-});
-
-describe("NList and NListItem components", () => {
-  test("creates list with items", () => {
-    const list = NList(
-      NListItem({class: "item1"}, ["Item 1"]),
-      NListItem({class: "item2"}, ["Item 2"]),
-      NListItem({class: "item3"}, ["Item 3"]),
-    );
-    expect(list.tagName).toBe("UL");
-
-    const items = Array.from(list.children).map(({tagName, className, textContent}) => {
-      expect(tagName).toBe("LI");
-      return {className, textContent};
-    });
-    expect(items).toEqual([
-      {className: "item1", textContent: "Item 1"},
-      {className: "item2", textContent: "Item 2"},
-      {className: "item3", textContent: "Item 3"},
-    ]);
-  });
-
-  test("creates empty list", () => {
-    const list = NList();
-    expect(list.tagName).toBe("UL");
-    expect(list.children.length).toBe(0);
-  });
-
-  test("list item with multiple children", () => {
-    const listItem = NListItem({class: "multi"}, [
-      m("span", {}, "Prefix"),
-      " Text ",
-      m("span", {}, "Suffix"),
-    ]);
-
-    expect(listItem.tagName).toBe("LI");
-    expect(listItem.className).toBe("multi");
-    expect(listItem.children.length).toBe(2);
-    expect(listItem.textContent).toBe("Prefix Text Suffix");
   });
 });

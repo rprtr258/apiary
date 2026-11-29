@@ -422,7 +422,7 @@ export async function update_request(id: t.RequestID, patch: Partial<t.Request>)
     lastPersisted.set(id, {seq: 0, request: old_request}); // the pre-branch state is by definition the last persisted one
   }
   const {id: _id, path: _path, kind: _kind, ...old_data} = old_request;
-  // patch may carry id/path/kind (full request from useRequest) — strip them from the merged
+  // patch may carry id/path/kind (callers may pass a full request) — strip them from the merged
   // result too, otherwise they leak into the persisted Data and break Duplicate/Rename.
   const {id: _sid, path: _spath, kind: _skind, ...new_data} = {...old_data, ...patch} as t.Request; // Data-only, sent to backend
   const optimistic = {...old_request, ...patch} as t.Request;
@@ -454,8 +454,8 @@ export async function update_request(id: t.RequestID, patch: Partial<t.Request>)
     store.loadedRequests[id] = recorded.request;
   }
   notification("error", "Could not save current request", {error: res.value});
-  // Surface the failure plus the state the store reverted to, so useRequest rolls its
-  // optimistic state back to the same target instead of its own pre-patch state
+  // Surface the failure plus the state the store reverted to, so callers roll their
+  // optimistic state back to the same target instead of their own pre-patch state
   // (which can be an older in-flight persist's never-persisted optimistic state).
   throw new PersistRevertedError(
     `Could not save current request: ${res.value}`,
