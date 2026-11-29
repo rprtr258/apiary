@@ -167,6 +167,47 @@ function setDropMarker(el: HTMLElement, pos: "before" | "inside" | "after", node
   dropMarker = {el, pos, node, line};
 }
 
+// Flattened render order with each row's previous rendered row and parent
+// option: the dragover handler collapses same-dir boundaries (see below),
+// which needs rendered-order neighbors, not tree-data siblings. Recomputed
+// per render since rows rebuild on every update.
+type FlatRow = {
+  option: TreeOption,
+  level: number,
+  parent: TreeOption | undefined,
+  prev: FlatRow | undefined,
+  next: FlatRow | undefined,
+  el: HTMLElement | undefined,
+};
+
+// Adjacent rows of the same dir describe their shared boundary twice
+// ("after prev" / "before this"); collapse to the previous row so each
+// boundary has a single drop position. The lower edge of an expanded dir is
+// likewise a shared boundary (dir / first child): "after the dir" there
+// draws between the dir and its children while moving at the parent level,
+// so resolve it to what the line shows — the dir's first child. A collapsed
+// dir's lower edge borders its next sibling (parent-level position), and
+// virtual children are not drop targets, so both keep the parent-level
+// meaning.
+function boundaryDrop(pos: "before" | "inside" | "after", v: TreeOption, row: FlatRow): {el: HTMLElement, pos: "before" | "inside" | "after", node: TreeOption, indent: number} | undefined {
+  if (pos === "before" && row.prev !== undefined && row.prev.parent === row.parent)
+    return {el: row.prev.el!, pos: "after", node: row.prev.option, indent: row.prev.level};
+  if (pos === "after" && row.next !== undefined && row.next.parent === v && (row.next.option.draggable ?? true))
+    return {el: row.next.el!, pos: "before", node: row.next.option, indent: row.next.level};
+  return undefined;
+}
+
+// Drop position within a row: the middle third of a dir row is "inside"
+// (drop into the dir), otherwise before/after by half.
+function rowDropPosition(isDir: boolean, e: DragEvent, rect: DOMRect): {pos: "before" | "inside" | "after", inside: boolean} {
+  const y = e.clientY - rect.top;
+  const inside = isDir && rect.height / 3 < y && y < 2 * rect.height / 3;
+  return {
+    pos: inside ? "inside" : y <= rect.height / 2 ? "before" : "after",
+    inside,
+  };
+}
+
 function clearDropMarker(): void {
   if (dropMarker === undefined)
     return;
@@ -176,27 +217,15 @@ function clearDropMarker(): void {
 }
 
 export function NTree(props: NTreeProps) {
-  // Flattened render order with each row's previous rendered row and parent
-  // option: the dragover handler collapses same-dir boundaries (see below),
-  // which needs rendered-order neighbors, not tree-data siblings. Recomputed
-  // per render since rows rebuild on every update.
-  type FlatRow = {
-    option: TreeOption,
-    level: number,
-    parent: TreeOption | undefined,
-    prev: FlatRow | undefined,
-    next: FlatRow | undefined,
-    el: HTMLElement | undefined,
-  };
   const rows: FlatRow[] = [];
-  const flatten = (options: TreeOption[], level: number, parent: TreeOption | undefined): void => {
+  function flatten(options: TreeOption[], level: number, parent: TreeOption | undefined): void {
     for (const v of options) {
       const row: FlatRow = {option: v, level, parent, prev: rows.at(-1), next: undefined, el: undefined};
       rows.push(row);
       if (v.children !== undefined && props.defaultExpandedKeys.includes(v.key))
         flatten(v.children, level + 1, v);
     }
-  };
+  }
   flatten(props.data, 0, undefined);
   for (const [i, row] of rows.entries())
     row.next = rows[i + 1];
@@ -244,24 +273,10 @@ export function NTree(props: NTreeProps) {
         e.preventDefault();
         e.stopPropagation();
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const y = e.clientY - rect.top;
-        const inside = isDir && rect.height / 3 < y && y < 2 * rect.height / 3;
-        const pos = inside ? "inside" : y <= rect.height / 2 ? "before" : "after" as const;
-        // Adjacent rows of the same dir describe their shared boundary twice
-        // ("after prev" / "before this"); collapse to the previous row so
-        // each boundary has a single drop position. The lower edge of an
-        // expanded dir is likewise a shared boundary (dir / first child):
-        // "after the dir" there draws between the dir and its children while
-        // moving at the parent level, so resolve it to what the line shows —
-        // the dir's first child. A collapsed dir's lower edge borders its
-        // next sibling (parent-level position), and virtual children are not
-        // drop targets, so both keep the parent-level meaning.
-        if (pos === "before" && row.prev !== undefined && row.prev.parent === row.parent) {
-          setDropMarker(row.prev.el!, "after", row.prev.option, row.prev.level);
-          return;
-        }
-        if (pos === "after" && row.next !== undefined && row.next.parent === v && (row.next.option.draggable ?? true)) {
-          setDropMarker(row.next.el!, "before", row.next.option, row.next.level);
+        const {pos, inside} = rowDropPosition(isDir, e, rect);
+        const boundary = boundaryDrop(pos, v, row);
+        if (boundary !== undefined) {
+          setDropMarker(boundary.el, boundary.pos, boundary.node, boundary.indent);
           return;
         }
         // indent = the rendered level the item lands at (one deeper when

@@ -39,6 +39,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@archlinter/cli": "^0.17.1",
         "@eslint/js": "^9.39.5",
         "@modelcontextprotocol/server": "^2.4.0",
         "@playwright/test": "^1.65.1",
@@ -80,6 +81,20 @@
     "@apidevtools/swagger-methods": ["@apidevtools/swagger-methods@3.0.2", "", {}, "sha512-QAkD5kK2b1WfjDS/UQn/qQkbwF31uqRjPTrsCs5ZG9BQGAkjwvqGFjjPqAuzac/IYzpPtRzjCP1WrTuAIjMrXg=="],
 
     "@apidevtools/swagger-parser": ["@apidevtools/swagger-parser@12.1.0", "", { "dependencies": { "@apidevtools/json-schema-ref-parser": "14.0.1", "@apidevtools/openapi-schemas": "^2.1.0", "@apidevtools/swagger-methods": "^3.0.2", "ajv": "^8.17.1", "ajv-draft-04": "^1.0.0", "call-me-maybe": "^1.0.2" }, "peerDependencies": { "openapi-types": ">=7" } }, "sha512-e5mJoswsnAX0jG+J09xHFYQXb/bUc5S3pLpMxUuRUA2H8T2kni3yEoyz2R3Dltw5f4A6j6rPNMpWTK+iVDFlng=="],
+
+    "@archlinter/cli": ["@archlinter/cli@0.17.1", "", { "optionalDependencies": { "@archlinter/cli-darwin-arm64": "0.17.1", "@archlinter/cli-darwin-x64": "0.17.1", "@archlinter/cli-linux-arm64": "0.17.1", "@archlinter/cli-linux-x64": "0.17.1", "@archlinter/cli-linux-x64-musl": "0.17.1", "@archlinter/cli-win32-x64": "0.17.1" }, "bin": { "archlint": "bin/archlint.js" } }, "sha512-OVnSRcVChoZEIytfOt5fulK5Ex3XKvqyOAYEZQoXbkZgUEhB7BNMmNADMYVY3mK4n9pVGlMEUgFVjloeaz3V7Q=="],
+
+    "@archlinter/cli-darwin-arm64": ["@archlinter/cli-darwin-arm64@0.17.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Q4IELHHqL3O+r1mPd044BImSQxME4WbGJeJba5gO01EDWXMEVt5vzaXUZTet5pMw/4TLzY6tC3gUss9jgXJG0w=="],
+
+    "@archlinter/cli-darwin-x64": ["@archlinter/cli-darwin-x64@0.17.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-6xrF4psD/xva5k1Erq5CDQsjk5aOZT7bGpBeFpAve4NYF6cRzh6RUENyhMHIQLxTAouB3UysYfS7WedkBsYbEA=="],
+
+    "@archlinter/cli-linux-arm64": ["@archlinter/cli-linux-arm64@0.17.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-SPjFRH6kfsaZ4JhF/YEluZIcgXUd/tfmYI0znlLc+qiWbKFtnb1AC2J03GCxeyEkp0hKPAAbVf/5dDcnfzrpwA=="],
+
+    "@archlinter/cli-linux-x64": ["@archlinter/cli-linux-x64@0.17.1", "", { "os": "linux", "cpu": "x64" }, "sha512-GnT5pLzKtmtyuDaFeH2VjAeiMNbOl9a9ZhUPcQfecNT/Rk+cm76uw6Fn8Ykm96ToFP/j8WgcE5M/QcTT+xpJ0A=="],
+
+    "@archlinter/cli-linux-x64-musl": ["@archlinter/cli-linux-x64-musl@0.17.1", "", { "os": "linux", "cpu": "x64" }, "sha512-h4398sCbI1EDnYjZ6Axfuu4jfgqmn7rV3RZE1DRiGuS5t24fILN18phrZMK8polKYsCq3hfddwbgUhB/0pKiyQ=="],
+
+    "@archlinter/cli-win32-x64": ["@archlinter/cli-win32-x64@0.17.1", "", { "os": "win32", "cpu": "x64" }, "sha512-iLSk6CywpiKfNDx4bNeX/DgQnNdzFz7ILLehxMgDLRkrxeyWrU9ycQw36b/E8pbWaSyGmZathR+2WUIC8rtlAQ=="],
 
     "@clickhouse/client": ["@clickhouse/client@1.25.0", "", {}, "sha512-sxoCDlA8iOEGpGrJzl9SeNvG7II6e5kSeo0JI4Mru2QhwhjydWuDEE55ryZg3vIJ0CSJ1bhn9+Xtnuvf1BZT/w=="],
 

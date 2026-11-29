@@ -164,6 +164,38 @@ jobs:
         run: ${{ steps.get_actionlint.outputs.executable }} -color
         shell: bash
 
+  archlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # archlint computes churn metrics from git history; the default
+          # shallow clone gives it none
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install deps
+        run: bun install
+
+      # Same architecture-smell gate as bun run ci (scripts/archlint.ts):
+      # fails on any finding. The official archlinter/action is not used
+      # because it shells out via npx, which dies with EOVERRIDE on this
+      # repo's bun-only overrides block (vite -> rolldown-vite with vite also
+      # a direct dependency) before archlint even runs.
+      - name: Architecture smells
+        run: bun scripts/archlint.ts
+
   e2e-tests:
     runs-on: ubuntu-22.04
     steps:

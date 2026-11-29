@@ -20,13 +20,26 @@ export function send(request: DiffRequest): DiffResponse {
   const rightType = detectType(request.right);
 
   const stats: Stats = {added: 0, removed: 0, changed: 0};
-  const diffs = [...(() => {
+  const diffs: string[] = [...(() => {
     if (leftType === "text" || rightType === "text") {
-      return diffText(
+      const edits = [...diffText(
         request.left,
         request.right,
-        stats,
-      );
+      )];
+      for (const [kind] of edits) {
+        switch (kind) {
+        case "+": stats.added++; break;
+        case "-": stats.removed++; break;
+        case "~": stats.changed++; break;
+        }
+      }
+      return edits.flatMap(([kind, line, to]) =>
+        kind === "" ? [line] :
+        kind === "~" ? [
+          line === "" ? "-" : "- " + line,
+          to === "" ? "+" : "+ " + to,
+        ] :
+        [kind + " " + line]);
     } else {
       return diffValues(
         JSON.parse(request.left) as JSONValue,
@@ -60,11 +73,19 @@ function chunkLines(value: string): string[] {
   return lines;
 }
 
+type Edit = [
+  kind: "" | "-" | "+",
+  line: string,
+] | [
+  kind: "~",
+  line: string,
+  to: string,
+];
+
 function* diffText(
   left: string,
   right: string,
-  stats: Stats,
-): Generator<string> {
+): Generator<Edit> {
   const changes = diffLines(left, right);
   // jsdiff emits each hunk's removals before its additions, so a removed
   // chunk directly followed by an added one is an edit.
@@ -72,41 +93,20 @@ function* diffText(
     const change = changes[i];
     const lines = chunkLines(change.value);
     if (change.added) {
-      stats.added += lines.length;
-      yield* lines.map(s => "+ " + s);
-    } else if (change.removed) {
-      const next = i + 1 < changes.length ? changes[i + 1] : undefined;
-      if (next !== undefined && next.added) {
-        const nextLines = chunkLines(next.value);
-        // jsdiff tokenizes a missing EOF newline as a token change, so an
-        // edit hunk can contain identical lines; only differing line pairs
-        // count as changes, identical ones render unchanged.
-        const paired = Math.min(lines.length, nextLines.length);
-        for (let j = 0; j < paired; j++) {
-          if (lines[j] === nextLines[j]) {
-            yield lines[j];
-          } else {
-            yield "- " + lines[j];
-            yield "+ " + nextLines[j];
-            stats.changed++;
-          }
-        }
-        for (let j = paired; j < lines.length; j++) {
-          yield "- " + lines[j];
-          stats.removed++;
-        }
-        for (let j = paired; j < nextLines.length; j++) {
-          yield "+ " + nextLines[j];
-          stats.added++;
-        }
-        i++;
-      } else {
-        stats.removed += lines.length;
-        yield* lines.map(s => "- " + s);
-      }
-    } else {
-      yield* lines;
+      yield* lines.map((line): Edit => (["+", line]));
+      continue;
     }
+    if (!change.removed) {
+      yield* lines.map((line): Edit => (["", line]));
+      continue;
+    }
+    const next = i + 1 < changes.length ? changes[i + 1] : undefined;
+    if (next === undefined || !next.added) {
+      yield* lines.map((line): Edit => (["-", line]));
+      continue;
+    }
+    yield* renderPairedEdit(lines, chunkLines(next.value));
+    i++;
   }
 
   // jsdiff folds the EOF newline into the last line token, so a trailing-
@@ -117,8 +117,27 @@ function* diffText(
   const leftNoNl = left !== "" && !left.endsWith("\n");
   const rightNoNl = right !== "" && !right.endsWith("\n");
   if (leftNoNl !== rightNoNl) {
-    yield `\\ No newline at end of file (${leftNoNl ? "left" : "right"})`;
-    stats.changed++;
+    yield leftNoNl ? ["~", "", "<NL>"] : ["~", "<NL>", ""];
+  }
+}
+
+// jsdiff tokenizes a missing EOF newline as a token change, so an edit hunk
+// can contain identical lines; only differing line pairs count as changes,
+// identical ones render unchanged.
+function* renderPairedEdit(removed: string[], added: string[]): Generator<Edit> {
+  const paired = Math.min(removed.length, added.length);
+  for (let j = 0; j < paired; j++) {
+    if (removed[j] === added[j]) {
+      yield ["", removed[j]];
+    } else {
+      yield ["~", removed[j], added[j]];
+    }
+  }
+  for (const line of removed.slice(paired)) {
+    yield ["-", line];
+  }
+  for (const line of added.slice(paired)) {
+    yield ["+", line];
   }
 }
 
@@ -134,55 +153,64 @@ function* diffValues(
     yield indentt + `"${path}": ${JSON.stringify(left)},`;
     return;
   }
-
-  if (typeof left !== typeof right ||
-      Array.isArray(left) !== Array.isArray(right) ||
-      left === null || right === null) {
+  const mismatch =
+    typeof left !== typeof right ||
+    Array.isArray(left) !== Array.isArray(right) ||
+    left === null || right === null;
+  if (mismatch || typeof left !== "object") {
     yield indentt + `~ "${path}": ${JSON.stringify(left)} → ${JSON.stringify(right)},`;
     stats.changed++;
     return;
   }
+  yield* Array.isArray(left)
+    ? renderArrayDiff(left, right as JSONValue[], path, indent, stats)
+    : renderObjectDiff(left, right as Record<string, JSONValue>, path, indent, stats);
+}
 
-  if (typeof left === "object" && typeof right === "object") {
-    if (Array.isArray(left) && Array.isArray(right)) {
-      const maxLen = Math.max(left.length, right.length);
-      yield indentt + (path === "" ? "" : `"${path}": `) + "[";
-      for (let i = 0; i < maxLen; i++) {
-        if (i >= left.length) {
-          yield indentt + `  + ${i}: ${JSON.stringify(right[i])},`;
-          stats.added++;
-        } else if (i >= right.length) {
-          yield indentt + `  - ${i}: ${JSON.stringify(left[i])},`;
-          stats.removed++;
-        } else {
-          yield* diffValues(left[i], right[i], `${i}`, indent+1, stats);
-        }
-      }
-      yield indentt + "]";
+function* renderArrayDiff(
+  left: JSONValue[],
+  right: JSONValue[],
+  path: string,
+  indent: number,
+  stats: Stats,
+): Generator<string> {
+  const indentt = "  ".repeat(indent);
+  const maxLen = Math.max(left.length, right.length);
+  yield indentt + (path === "" ? "" : `"${path}": `) + "[";
+  for (let i = 0; i < maxLen; i++) {
+    if (i >= left.length) {
+      yield indentt + `  + ${i}: ${JSON.stringify(right[i])},`;
+      stats.added++;
+    } else if (i >= right.length) {
+      yield indentt + `  - ${i}: ${JSON.stringify(left[i])},`;
+      stats.removed++;
     } else {
-      const leftObj = left as Record<string, JSONValue>;
-      const rightObj = right as Record<string, JSONValue>;
-      const allKeys = new Set([
-        ...Object.keys(left),
-        ...Object.keys(right),
-      ]);
-      yield indentt + (path === "" ? "" : `"${path}": `) + "{";
-      for (const key of allKeys) {
-        if (!(key in leftObj)) {
-          yield indentt + `+ "${key}": ${JSON.stringify(rightObj[key])},`;
-          stats.added++;
-        } else if (!(key in rightObj)) {
-          yield indentt + `- "${key}": ${JSON.stringify(leftObj[key])},`;
-          stats.removed++;
-        } else {
-          yield* diffValues(leftObj[key], rightObj[key], key, indent+1, stats);
-        }
-      }
-      yield indentt + "}";
+      yield* diffValues(left[i], right[i], `${i}`, indent + 1, stats);
     }
-    return;
   }
+  yield indentt + "]";
+}
 
-  yield indentt + `~ "${path}": ${JSON.stringify(left)} → ${JSON.stringify(right)},`;
-  stats.changed++;
+function* renderObjectDiff(
+  left: Record<string, JSONValue>,
+  right: Record<string, JSONValue>,
+  path: string,
+  indent: number,
+  stats: Stats,
+): Generator<string> {
+  const indentt = "  ".repeat(indent);
+  const allKeys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  yield indentt + (path === "" ? "" : `"${path}": `) + "{";
+  for (const key of allKeys) {
+    if (!(key in left)) {
+      yield indentt + `+ "${key}": ${JSON.stringify(right[key])},`;
+      stats.added++;
+    } else if (!(key in right)) {
+      yield indentt + `- "${key}": ${JSON.stringify(left[key])},`;
+      stats.removed++;
+    } else {
+      yield* diffValues(left[key], right[key], key, indent + 1, stats);
+    }
+  }
+  yield indentt + "}";
 }

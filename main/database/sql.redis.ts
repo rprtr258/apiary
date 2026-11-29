@@ -133,29 +133,31 @@ export function quoteIdent(s: string): string {
 const GMS_ARROW = /^([\s│]*)([├└])(.*)$/;
 const GMS_UNIT = 4;
 
+function gmsLineParsed(line: string, unit: number): PlanLine | undefined {
+  const arrow = GMS_ARROW.exec(line);
+  const leading = arrow === null ? line.length - line.trimStart().length : arrow[1].length + 3;
+  const text = arrow === null ? line.trim() : arrow[3].replace(/^─+/, "").trim();
+  if (text === "")
+    return undefined;
+  if (gmsIsDetail(text))
+    return {operator: false, text};
+  const open = text.indexOf("(");
+  const title = open < 0 ? text : text.slice(0, open).trim();
+  const n = node(title);
+  if (open >= 0 && text.endsWith(")"))
+    n.details.push(text.slice(open + 1, text.length - 1));
+  n.kind = gmsKind(title);
+  return {operator: true, depth: Math.floor(leading / unit), n};
+}
+
 export function parsePlan(raw: string): t.SQLPlan | undefined {
   const hasBox = /[│├└]/.test(raw);
   const unit = hasBox ? GMS_UNIT : 2;
   const lines: PlanLine[] = [];
   for (const line of raw.split("\n")) {
-    if (line.trim() === "")
-      continue;
-    const arrow = GMS_ARROW.exec(line);
-    const leading = arrow === null ? line.length - line.trimStart().length : arrow[1].length + 3;
-    const text = arrow === null ? line.trim() : arrow[3].replace(/^─+/, "").trim();
-    if (text === "")
-      continue;
-    if (gmsIsDetail(text)) {
-      lines.push({operator: false, text});
-      continue;
-    }
-    const open = text.indexOf("(");
-    const title = open < 0 ? text : text.slice(0, open).trim();
-    const n = node(title);
-    if (open >= 0 && text.endsWith(")"))
-      n.details.push(text.slice(open + 1, text.length - 1));
-    n.kind = gmsKind(title);
-    lines.push({operator: true, depth: Math.floor(leading / unit), n});
+    const parsed = gmsLineParsed(line, unit);
+    if (parsed !== undefined)
+      lines.push(parsed);
   }
   const plan = buildTree(lines);
   if (plan === undefined)

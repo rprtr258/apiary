@@ -25,8 +25,8 @@ apiary/
 │   ├── lastConnection.ts   # Last-used connection fields per kind (localStorage), seeded into new requests
 │   ├── Sidebar.ts          # Sidebar shell
 │   ├── sidebar/            # tree.ts, contextMenu.ts, shared.ts (pure view modules)
-│   ├── plugins/            # Frontend plugin registry: index.ts (registry), source.ts (source Item tree, virtual keys, listing facade), cache.ts (source cache engine), one <kind>/ dir per kind (index.ts registration + viewer.ts frame UI)
-│   ├── layout/             # Custom layout manager (panes/stacks/tabs/splitters)
+│   ├── plugins/            # Frontend plugin registry: index.ts (registry), source.ts (source Item tree, virtual keys, listing facade), cache.ts (source cache engine), frames.ts (shared viewer-frame scaffolds), one <kind>/ dir per kind (index.ts registration + viewer.ts frame UI)
+│   ├── layout/             # Custom layout manager (panes/stacks/tabs/splitters): manager.ts (LayoutManager, drop/splitter logic), items.ts (item classes against the ManagerOps interface)
 │   ├── components/         # Reusable N* components (CommandPalette, TableView, ViewJSON, ...)
 │   ├── lib/                # utils.ts (signal, m), styles.ts (css/css.raw), localStorage.ts, notification.ts
 │   ├── EditorSQL.ts        # SQL editor (shared, imported by the sql plugin's viewer)
@@ -212,7 +212,7 @@ Tests cross at the interface, not past it.
 
 1. **`main/api.ts` dispatch**: every new kind touches `emptyRequestForKind` and `Perform` (or adds a sub-API namespace) - a deliberate, explicit switch
 2. **Database migration** (`main/db.ts`): versioned `migrations` chain keyed by the file's `$version`, applied in `load()` and persisted through the mutation queue; `save()` always writes the current version
-3. **10 structurally similar viewer modules** (`renderer/plugins/<kind>/viewer.ts`) - intentional separation, not duplication to collapse
+3. **10 structurally similar viewer modules** (`renderer/plugins/<kind>/viewer.ts`) - intentional separation of the kind UIs; what they shared (frame scaffolds, layouts) is factored into `renderer/plugins/frames.ts` (`requestViewer`, `sourceViewer`, `columnFrame`, `errorBanner`)
 
 ## Vocabulary
 

@@ -1,33 +1,17 @@
 import * as t from "@/types.ts";
 import {api} from "../../api.ts";
 import {m} from "../../lib/utils.ts";
-import {NEmpty, StatusLabel} from "../../components/dataview.ts";
+import {StatusLabel} from "../../components/dataview.ts";
 import {NSelect} from "../../components/input_select.ts";
 import {NInput, NInputGroup} from "../../components/input.ts";
 import {NTabs} from "../../components/layout.ts";
 import SchemaCanvas from "../../components/SchemaCanvas.ts";
+import {sourceViewer} from "../frames.ts";
 
 type Request = t.SQLSourceRequest;
 
-export default function(
-  el: HTMLElement,
-  on: {
-    update: (patch: Partial<Request>) => Promise<void>,
-  },
-): {
-  loaded: (r: t.Request) => void,
-  unmount(): void,
-} {
-  // let query = ""; // TODO: query datasource/scratch request?
-
-  el.replaceChildren(NEmpty({description: "Loading source..."}));
-  const unmounts: (() => void)[] = [];
-
-  return {
-    loaded: (r: t.Request): void => {
-      const requestID = r.id;
-      const request = r as Request;
-      const statusLabel = StatusLabel();
+export default sourceViewer<Request>(({el, request, requestID, update, unmounts}) => {
+  const statusLabel = StatusLabel();
 
       async function updateConnectionStatus(): Promise<void> {
         const res = await api.requestTestSQLSource(requestID);
@@ -38,7 +22,7 @@ export default function(
       };
 
       async function update_request(patch: Partial<Request>): Promise<void> {
-        await on.update(patch);
+        await update(patch);
         await updateConnectionStatus();
       };
       const el_connection_tab = NInputGroup({
@@ -127,11 +111,4 @@ export default function(
         const tables = results.filter((t): t is NonNullable<typeof t> => t !== null);
         schema.loaded(tables);
       })();
-    },
-    unmount() {
-      for (const unmount of unmounts) {
-        unmount();
-      }
-    },
-  };
-};
+});

@@ -114,42 +114,55 @@ export default function SchemaCanvas(el: HTMLElement): {loaded: (data: SchemaDat
   // existing path `d` in place instead of rebuilding every edge per frame.
   const edgePaths = new Map<string, SVGPathElement>();
 
+  // One FK edge: resolves the referenced table/columns, then redraws the
+  // arrow in place or creates the path. undefined when the edge cannot be
+  // drawn (referenced table or column missing from the canvas).
+  function drawEdge(
+    tables: SchemaData,
+    table: {name: string, schema: t.TableSchema},
+    fk: t.TableSchema["foreign_keys"][number],
+  ): string | undefined {
+    const targetTable = tables.find(t => t.name === fk.table);
+    if (targetTable === undefined) return undefined;
+    const sourceColIndex = table.schema.columns.findIndex(c => c.name === fk.column);
+    const targetColIndex = targetTable.schema.columns.findIndex(c => c.name === fk.to);
+    if (sourceColIndex === -1 || targetColIndex === -1) return undefined;
+    if (!(table.name in tableIdMap) || !(fk.table in tableIdMap)) return undefined;
+    const sourcePos = tablePositions[tableIdMap[table.name]];
+    const targetPos = tablePositions[tableIdMap[fk.table]];
+    const [sx, sy, cx, cy, ex, ey] = getBoxToBoxArrow(
+      sourcePos.x + PADDING, sourcePos.y + (sourceColIndex + 1) * ROW_HEIGHT + PADDING,
+      sourcePos.width - 2 * PADDING, ROW_HEIGHT,
+      targetPos.x + PADDING, targetPos.y + (targetColIndex + 1) * ROW_HEIGHT + PADDING,
+      targetPos.width - 2 * PADDING, ROW_HEIGHT,
+      {padEnd: ARROW_PAD_END, bow: ARROW_BOW},
+    );
+    const key = `${table.name}->${fk.table}->${fk.column}->${fk.to}`;
+    const d = `M${sx},${sy} Q${cx},${cy} ${ex},${ey}`;
+    const line = edgePaths.get(key);
+    if (line !== undefined) {
+      line.setAttribute("d", d);
+    } else {
+      const path = s("path", {
+        d,
+        stroke: "var(--faint)",
+        fill: "none",
+        "stroke-width": 2,
+        "marker-end": "url(#arrowhead)",
+      });
+      edgePaths.set(key, path);
+      edgesGroup.append(path);
+    }
+    return key;
+  }
+
   function drawArrows(tables: SchemaData) {
     const seen = new Set<string>();
     for (const table of tables) {
       for (const fk of table.schema.foreign_keys) {
-        const targetTable = tables.find(t => t.name === fk.table);
-        if (targetTable === undefined) continue;
-        const sourceColIndex = table.schema.columns.findIndex(c => c.name === fk.column);
-        const targetColIndex = targetTable.schema.columns.findIndex(c => c.name === fk.to);
-        if (sourceColIndex === -1 || targetColIndex === -1) continue;
-        if (!(table.name in tableIdMap) || !(fk.table in tableIdMap)) continue;
-        const sourcePos = tablePositions[tableIdMap[table.name]];
-        const targetPos = tablePositions[tableIdMap[fk.table]];
-        const [sx, sy, cx, cy, ex, ey] = getBoxToBoxArrow(
-          sourcePos.x + PADDING, sourcePos.y + (sourceColIndex + 1) * ROW_HEIGHT + PADDING,
-          sourcePos.width - 2 * PADDING, ROW_HEIGHT,
-          targetPos.x + PADDING, targetPos.y + (targetColIndex + 1) * ROW_HEIGHT + PADDING,
-          targetPos.width - 2 * PADDING, ROW_HEIGHT,
-          {padEnd: ARROW_PAD_END, bow: ARROW_BOW},
-        );
-        const key = `${table.name}->${fk.table}->${fk.column}->${fk.to}`;
-        seen.add(key);
-        const d = `M${sx},${sy} Q${cx},${cy} ${ex},${ey}`;
-        const line = edgePaths.get(key);
-        if (line !== undefined) {
-          line.setAttribute("d", d);
-        } else {
-          const path = s("path", {
-            d,
-            stroke: "var(--faint)",
-            fill: "none",
-            "stroke-width": 2,
-            "marker-end": "url(#arrowhead)",
-          });
-          edgePaths.set(key, path);
-          edgesGroup.append(path);
-        }
+        const key = drawEdge(tables, table, fk);
+        if (key !== undefined)
+          seen.add(key);
       }
     }
     for (const [key, path] of [...edgePaths]) {

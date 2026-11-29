@@ -59,6 +59,33 @@ const command_bar_draft_kind_visible = signal(false);
 const commandBarVisible = signal(false);
 const command_bar_open_visible = signal(false);
 
+const anyModalIsOpen = () =>
+  newRequestName.value !== undefined ||
+  renameID.value !== undefined ||
+  commandBarVisible.value ||
+  command_bar_new_request_kind_visible.value ||
+  command_bar_draft_kind_visible.value ||
+  command_bar_open_visible.value;
+
+type KeyBinding = {
+  match: (e: KeyboardEvent) => boolean,
+  // Checked after preventDefault; returning true aborts the binding.
+  // Defaults to anyModalIsOpen, so keybindings are inert while any modal is
+  // open (Escape overrides it: closing modals is its job).
+  guard?: () => boolean,
+  run: (e: KeyboardEvent) => void,
+};
+
+const ctrlOnly = (e: KeyboardEvent) => e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+const ctrlShiftOnly = (e: KeyboardEvent) => e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey;
+const altOnly = (e: KeyboardEvent) => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey;
+const PANE_ARROWS: ReadonlyMap<string, "right" | "left" | "up" | "down"> = new Map([
+  ["ArrowRight", "right"],
+  ["ArrowLeft", "left"],
+  ["ArrowUp", "up"],
+  ["ArrowDown", "down"],
+]);
+
 // Pale-gray tab title while the tab's request is a draft; applied to the tab
 // element with a descendant selector so eye/close buttons keep their normal colors
 const draftTabClass = css.raw(` .${cls.tabTitle} { color: var(--faint); }`);
@@ -567,191 +594,120 @@ function preApp(root: HTMLElement, store: Store) {
 
   document.body.appendChild(globalDropdown.el);
 
-  const anyModalIsOpen = () =>
-    newRequestName.value !== undefined ||
-    renameID.value !== undefined ||
-    commandBarVisible.value ||
-    command_bar_new_request_kind_visible.value ||
-    command_bar_draft_kind_visible.value ||
-    command_bar_open_visible.value;
+  const keyBindings: KeyBinding[] = [
+    {
+      match: e => e.key === "P" && ctrlShiftOnly(e),
+      run: () => commandBarVisible.update(v => !v),
+    },
+    {
+      match: e => e.key === "p" && ctrlOnly(e),
+      run: () => command_bar_open_visible.update(v => !v),
+    },
+    {
+      match: e => e.key === "n" && ctrlOnly(e),
+      run: () => {command_bar_new_request_kind_visible.value = true;},
+    },
+    {
+      match: e => e.key === "b" && ctrlOnly(e),
+      run: () => sidebarHidden.update(v => !v),
+    },
+    {
+      match: e => e.key === "r" && ctrlOnly(e),
+      run: () => {
+        const currentID = store.requestID();
+        if (currentID === null)
+          return;
+        renameInit(currentID);
+      },
+    },
+    {
+      match: e => e.key === "s" && ctrlOnly(e),
+      run: () => {
+        const currentID = store.requestID();
+        if (currentID === null || !(currentID in store.requests) || !store.isDraft(currentID))
+          return;
+        // Saving a draft is a rename: the backend demotes it to a stored request
+        renameInit(currentID);
+      },
+    },
+    {
+      // Escape closes modals, so it must fire while any is open - it opts out
+      // of the default anyModalIsOpen abort guard.
+      match: e => e.key === "Escape",
+      guard: () => false,
+      run: () => {
+        if (commandBarVisible.value || command_bar_new_request_kind_visible.value || command_bar_draft_kind_visible.value || command_bar_open_visible.value)
+          return;
+        if (newRequestName.value === undefined && renameID.value === undefined)
+          return;
+        renameCancel();
+        createCancel();
+      },
+    },
+    {
+      match: e => e.key === "Enter" && ctrlOnly(e),
+      run: () => {
+        if (store.requestID() !== null)
+          activeFrameSend?.();
+      },
+    },
+    {
+      match: e => ctrlOnly(e) && e.key >= "1" && e.key <= "9",
+      run: e => store.selectPaneByIndex(Number(e.key) - 1),
+    },
+    {
+      match: e => e.key === "w" && ctrlOnly(e),
+      run: () => {
+        // Same contract as the tab close button: closing a focused draft deletes it
+        const focused = layout.instance?.focusedComponentItem;
+        if (focused !== undefined && focused.isSome() && focused.value.componentType === REQUEST_TAB) {
+          const {id} = focused.value.toConfig().componentState as StateRequest;
+          if (store.isDraft(id)) {
+            store.deleteRequest(id).catch(err => console.error(`Failed to delete draft ${id}`, err));
+            return;
+          }
+        }
+        layout.instance?.closeFocused();
+      },
+    },
+    {
+      match: e => e.key === "PageDown" && ctrlOnly(e),
+      run: () => store.navigateToTab("next"),
+    },
+    {
+      match: e => e.key === "PageUp" && ctrlOnly(e),
+      run: () => store.navigateToTab("prev"),
+    },
+    {
+      match: e => e.key === "PageDown" && ctrlShiftOnly(e),
+      run: () => store.moveTab("right"),
+    },
+    {
+      match: e => e.key === "PageUp" && ctrlShiftOnly(e),
+      run: () => store.moveTab("left"),
+    },
+    {
+      match: e => altOnly(e) && e.key >= "1" && e.key <= "9",
+      run: e => store.selectTabByIndex(Number(e.key) - 1),
+    },
+    {
+      match: e => altOnly(e) && PANE_ARROWS.has(e.key),
+      run: e => store.movePane(PANE_ARROWS.get(e.key) as "right" | "left" | "up" | "down"),
+    },
+  ];
 
+  // First matching binding wins and always preventDefaults, even when its
+  // guard then aborts.
   const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
       return;
-    }
-
-    if (e.key === "P" && !e.altKey && e.ctrlKey && e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      commandBarVisible.update(v => !v);
+    const binding = keyBindings.find(b => b.match(e));
+    if (binding === undefined)
       return;
-    }
-
-    if (e.key === "p" && !e.altKey && e.ctrlKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      command_bar_open_visible.update(v => !v);
+    e.preventDefault();
+    if ((binding.guard ?? anyModalIsOpen)())
       return;
-    }
-
-    if (e.key === "n" && !e.altKey && e.ctrlKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      command_bar_new_request_kind_visible.value = true;
-      return;
-    }
-
-    if (e.key === "b" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      sidebarHidden.update(v => !v);
-      return;
-    }
-
-    if (e.key === "r" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      const currentID = store.requestID();
-      if (currentID === null) {
-        return;
-      }
-      renameInit(currentID);
-    }
-
-    if (e.key === "s" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      const currentID = store.requestID();
-      if (currentID === null || !(currentID in store.requests) || !store.isDraft(currentID)) {
-        return;
-      }
-      // Saving a draft is a rename: the backend demotes it to a stored request
-      renameInit(currentID);
-    }
-
-    if (e.key === "Escape") {
-      e.preventDefault();
-      if (commandBarVisible.value || command_bar_new_request_kind_visible.value || command_bar_draft_kind_visible.value || command_bar_open_visible.value) {
-        return;
-      }
-
-      if (newRequestName.value === undefined && renameID.value === undefined) {
-        return;
-      }
-      renameCancel();
-      createCancel();
-    }
-
-    if (e.key === "Enter" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      const currentID = store.requestID();
-      if (currentID === null) {
-        return;
-      }
-      activeFrameSend?.();
-    }
-
-    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key >= "1" && e.key <= "9") {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      store.selectPaneByIndex(Number(e.key) - 1);
-      return;
-    }
-
-    if (e.key === "w" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      // Same contract as the tab close button: closing a focused draft deletes it
-      const focused = layout.instance?.focusedComponentItem;
-      if (focused !== undefined && focused.isSome() && focused.value.componentType === REQUEST_TAB) {
-        const {id} = focused.value.toConfig().componentState as StateRequest;
-        if (store.isDraft(id)) {
-          store.deleteRequest(id).catch(err => console.error(`Failed to delete draft ${id}`, err));
-          return;
-        }
-      }
-      layout.instance?.closeFocused();
-    }
-
-    if (e.key === "PageDown" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      store.navigateToTab("next");
-      return;
-    }
-
-    if (e.key === "PageUp" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      store.navigateToTab("prev");
-      return;
-    }
-
-    if (e.key === "PageDown" && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      store.moveTab("right");
-      return;
-    }
-
-    if (e.key === "PageUp" && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey) {
-      e.preventDefault();
-      if (anyModalIsOpen()) {
-        return;
-      }
-      store.moveTab("left");
-      return;
-    }
-
-    if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
-      if (e.key >= "1" && e.key <= "9") {
-        e.preventDefault();
-        if (anyModalIsOpen()) {
-          return;
-        }
-        store.selectTabByIndex(Number(e.key) - 1);
-        return;
-      }
-
-      if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"].includes(e.key))
-        return;
-
-      e.preventDefault();
-      if (anyModalIsOpen())
-        return;
-
-      store.movePane(({
-        "ArrowRight": "right",
-        "ArrowLeft": "left",
-        "ArrowUp": "up",
-        "ArrowDown": "down",
-      } as Record<string, "right" | "left" | "up" | "down">)[e.key]);
-    }
+    binding.run(e);
   };
 
   document.addEventListener("keydown", handleKeyDown);

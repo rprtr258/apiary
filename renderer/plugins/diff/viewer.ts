@@ -2,11 +2,11 @@ import {EditorState, RangeSetBuilder} from "@codemirror/state";
 import {EditorView, ViewPlugin, ViewUpdate, Decoration} from "@codemirror/view";
 import {json} from "@codemirror/lang-json";
 import * as t from "@/types.ts";
-import {NEmpty} from "../../components/dataview.ts";
 import {NSplit} from "../../components/layout.ts";
 import {defaultEditorExtensions, defaultExtensions} from "../../components/editor.ts";
 import {api} from "../../api.ts";
-import {m, Signal} from "../../lib/utils.ts";
+import {m} from "../../lib/utils.ts";
+import {errorBanner, requestViewer} from "../frames.ts";
 import {css} from "../../lib/styles.ts";
 
 const diffAddedLineCl = css(`
@@ -106,38 +106,19 @@ function EditorDiff(props: EditorDiffProps) {
   return {el, editor};
 }
 
-export default function(
-  el: HTMLElement,
-  show_request: Signal<boolean>,
-  on: {
-    update: (patch: Partial<Request>) => Promise<void>,
-    send: () => Promise<void>,
-  },
-): {
-  loaded(r: t.Request): void,
-  push_history_entry(he: t.HistoryEntry): void,
-  unmount(): void,
-} {
-  el.append(NEmpty({description: "Loading request..."}));
-
-  const el_error = m("div", {
-    style: {
-      display: "none",
-      background: "color-mix(in srgb, var(--err) 15%, transparent)",
-      color: "var(--err)",
-      borderLeft: "3px solid var(--err)",
-      padding: "0.5em 0.75em",
-      fontSize: "0.875em",
-      fontWeight: "500",
-      marginBottom: "0.5em",
-    },
-  });
+export default requestViewer(({el, show_request, update, unmounts}) => {
+  const el_error = errorBanner();
 
   let id: t.RequestID | undefined = undefined;
   let diffEditor: EditorView | null = null;
 
-  const unmounts: (() => void)[] = [];
   let updateTimeout: number | null = null;
+  // Teardown order mirrors the old unmount(): drop the pending debounce first
+  unmounts.push(() => {
+    if (updateTimeout !== null) {
+      window.clearTimeout(updateTimeout);
+    }
+  });
 
   const update_diff = () => {
     if (id === undefined) return;
@@ -178,7 +159,7 @@ export default function(
         value: request.left,
         on: {
           update: async (left: string) => {
-            await on.update({left});
+            await update({left});
             update_diff();
           },
         },
@@ -191,7 +172,7 @@ export default function(
         value: request.right,
         on: {
           update: async (right: string) => {
-            await on.update({right});
+            await update({right});
             update_diff();
           },
         },
@@ -245,14 +226,5 @@ export default function(
     push_history_entry(_he: t.HistoryEntry) {
       // No history storage for DIFF plugin
     },
-
-    unmount() {
-      if (updateTimeout !== null) {
-        window.clearTimeout(updateTimeout);
-      }
-      for (const unmount of unmounts) {
-        unmount();
-      }
-    },
   };
-}
+});

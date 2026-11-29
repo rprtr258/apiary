@@ -121,14 +121,16 @@ b
       left: "hello", right: "hello\n",
       leftType: "text", rightType: "text",
       diff: `hello
-\\ No newline at end of file (left)`,
+-
++ <NL>`,
       stats: "0 additions, 0 removals, 1 changes",
     },
     "reports missing EOF newline on the right": {
       left: "hello\n", right: "hello",
       leftType: "text", rightType: "text",
       diff: `hello
-\\ No newline at end of file (right)`,
+- <NL>
++`,
       stats: "0 additions, 0 removals, 1 changes",
     },
     "does not report EOF newline for an empty side": {

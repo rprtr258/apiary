@@ -4,13 +4,8 @@ export type KindEntry<Req> = {
   request: Req,
 };
 
-type v1 = {
-  "$version": 1,
-  request?: {
-    id: t.RequestID,
-    kind: t.Kind,
-    path: string,
-  }[],
+// The per-kind request sections, shared verbatim by every schema version.
+export type KindEntries = {
   [t.Kind.HTTP]:       Record<t.RequestID, KindEntry<t.HTTPRequest>>,
   [t.Kind.SQL]:        Record<t.RequestID, KindEntry<t.SQLRequest>>,
   [t.Kind.JQ]:         Record<t.RequestID, KindEntry<t.JQRequest>>,
@@ -21,6 +16,15 @@ type v1 = {
   [t.Kind.SQLSource]:  Record<t.RequestID, t.SQLSourceRequest>,
   [t.Kind.HTTPSource]: Record<t.RequestID, t.HTTPSourceRequest>,
   [t.Kind.MCP]:        Record<t.RequestID, t.MCPRequest>,
+};
+
+type v1 = KindEntries & {
+  "$version": 1,
+  request?: {
+    id: t.RequestID,
+    kind: t.Kind,
+    path: string,
+  }[],
 };
 
 export default v1;

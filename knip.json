@@ -72,10 +72,13 @@
   // github-markdown-css is loaded via <link href="/node_modules/..."> in
   // index.html (knip doesn't parse html); protoc-gen-ts is referenced as a
   // --plugin path in the gen:grpc script (knip only sees bare binary names);
-  // the test runners' packages are only imported from the ignored test files
+  // the test runners' packages are only imported from the ignored test files;
+  // @archlinter/cli is spawned by its bin file path in scripts/archlint.ts
+  // (knip does not recognize a file-path spawn as dependency usage)
   "ignoreDependencies": [
     "github-markdown-css",
     "protoc-gen-ts",
+    "@archlinter/cli",
     "@playwright/test",
     "happy-dom",
     "pg-connection-string"

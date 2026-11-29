@@ -1,34 +1,20 @@
 import * as t from "@/types.ts";
-import {NEmpty, StatusLabel} from "../../components/dataview.ts";
+import {StatusLabel} from "../../components/dataview.ts";
 import ParamsList from "../../components/ParamsList.ts";
 import {NSelect} from "../../components/input_select.ts";
 import {NInput, NInputGroup} from "../../components/input.ts";
 import {api} from "../../api.ts";
 import {invalidateMCP, seedMCP} from "./item.ts";
 import {m} from "../../lib/utils.ts";
+import {sourceViewer} from "../frames.ts";
 
 type Request = t.MCPRequest;
 
 const transports: t.MCPTransport[] = ["stdio", "http", "sse"];
 const transportOptions = transports.map(transport => ({label: transport, value: transport}));
 
-export default function(
-  el: HTMLElement,
-  on: {
-    update: (patch: Partial<Request>) => Promise<void>,
-  },
-): {
-  loaded: (r: t.Request) => void,
-  unmount(): void,
-} {
-  el.replaceChildren(NEmpty({description: "Loading source..."}));
-  const unmounts: (() => void)[] = [];
-
-  return {
-    loaded: (r: t.Request): void => {
-      const requestID = r.id;
-      const request = r as Request;
-      const statusLabel = StatusLabel();
+export default sourceViewer<Request>(({el, request, requestID, update}) => {
+  const statusLabel = StatusLabel();
 
       // Check connection by listing tools and prompts; status is set from the
       // result. The same result refreshes the sidebar cache so it stays in
@@ -44,7 +30,7 @@ export default function(
 
       async function update_request(patch: Partial<Request>): Promise<void> {
         Object.assign(request, patch);
-        await on.update(patch);
+        await update(patch);
         invalidateMCP(requestID);
         await updateConnectionStatus();
       };
@@ -153,11 +139,4 @@ export default function(
 
       el.replaceChildren(el_connection);
       updateConnectionStatus();
-    },
-    unmount() {
-      for (const unmount of unmounts) {
-        unmount();
-      }
-    },
-  };
-};
+});

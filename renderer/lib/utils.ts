@@ -54,20 +54,9 @@ type ElementProps<K extends keyof HTMLElementTagNameMap> =
     "data-testid"?: string,
   };
 
-export function m<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  preProps?: ElementProps<K> & object,
-  ...children: DOMNode[]
-): HTMLElementTagNameMap[K] {
-  const props: ElementProps<K> = preProps ?? {};
-  const el = document.createElement(tag);
-  Object.assign(el.style, props.style ?? {});
-  if (props.innerHTML !== undefined) {
-      el.innerHTML = props.innerHTML;
-      if (children.length !== 0) {
-        throw new Error("Can't use innerHTML with children");
-      }
-  }
+// on* keys become event listeners, class arrays filter nulls and join,
+// object values are a caller bug, everything else is an attribute.
+function applyProps(el: HTMLElement, props: object): void {
   for (const [key, value] of Object.entries(props)) {
     if (key === "style" || key === "innerHTML" || value === undefined) {
       continue;
@@ -82,6 +71,9 @@ export function m<K extends keyof HTMLElementTagNameMap>(
       el.setAttribute(key, String(value));
     }
   }
+}
+
+function appendChildNodes(el: HTMLElement, children: DOMNode[]): void {
   for (const child of flatten(children)) {
     if (child === null) {
       continue;
@@ -91,6 +83,24 @@ export function m<K extends keyof HTMLElementTagNameMap>(
       typeof child === "string" ? document.createTextNode(child) :
         child[0]);
   }
+}
+
+export function m<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  preProps?: ElementProps<K> & object,
+  ...children: DOMNode[]
+): HTMLElementTagNameMap[K] {
+  const props: ElementProps<K> = preProps ?? {};
+  const el = document.createElement(tag);
+  Object.assign(el.style, props.style ?? {});
+  if (props.innerHTML !== undefined) {
+      el.innerHTML = props.innerHTML;
+      if (children.length !== 0) {
+        throw new Error("Can't use innerHTML with children");
+      }
+  }
+  applyProps(el, props);
+  appendChildNodes(el, children);
   return el;
 }
 
@@ -201,17 +211,35 @@ export function foreignObject(x: number, y: number, w: number, h: number, child:
   return fo;
 }
 
-export function deepEquals<T>(a: T, b: T): boolean {
-  if (a === b)
-    return true;
-  if (Number.isNaN(a) && Number.isNaN(b))
-    return true;
-
+// Structural equality applies only to same-constructor objects; everything
+// else must be identical (NaN counts as equal to NaN by convention).
+function isSameClassObject(a: unknown, b: unknown): boolean {
   if (typeof a !== "object" || a === null ||
       typeof b !== "object" || b === null)
     return false;
+  return a.constructor === b.constructor;
+}
 
-  if (a.constructor !== b.constructor)
+function sameKeys(a: object, b: object): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length)
+    return false;
+  for (const key of keysA) {
+    if (!b.hasOwnProperty(key))
+      return false;
+    // @ts-expect-error ts sosal
+    if (!deepEquals(a[key], b[key]))
+      return false;
+  }
+  return true;
+}
+
+export function deepEquals<T>(a: T, b: T): boolean {
+  if (a === b || (Number.isNaN(a) && Number.isNaN(b)))
+    return true;
+
+  if (!isSameClassObject(a, b))
     return false;
 
   if (a instanceof Date && b instanceof Date)
@@ -219,18 +247,7 @@ export function deepEquals<T>(a: T, b: T): boolean {
   if (a instanceof RegExp && b instanceof RegExp)
     return a.source === b.source && a.flags === b.flags;
 
-  const keysA = Object.keys(a);
-  const keysB = Object.keys(b);
-  if (keysA.length !== keysB.length)
-    return false;
-
-  for (const key of keysA) {
-    if (!b.hasOwnProperty(key)) return false;
-    // @ts-expect-error ts sosal
-    if (!deepEquals(a[key], b[key])) return false;
-  }
-
-  return true;
+  return sameKeys(a as object, b as object);
 }
 
 type Sub<T> = Generator<undefined, never, T>;

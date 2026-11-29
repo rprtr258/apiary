@@ -457,6 +457,66 @@ export async function rename(j: DB, id: t.RequestID, newName: string): Promise<v
 
 const joinDir = (dir: string, name: string): string => dir === "" ? name : dir + "/" + name;
 
+// Rename entries for a dragged request: it keeps its name, joins the target
+// directory. A no-op move produces no renames.
+function requestRenames(j: DB, id: t.RequestID, toDir: string): (readonly [t.RequestID, string])[] {
+  if (!(id in j.requests))
+    throw new Error(`request ${id} not found`);
+  if (id in j.drafts)
+    throw new Error(`draft ${id} is not part of the sidebar tree`);
+  const req = j.requests[id];
+  const newPath = joinDir(toDir, t.pathToName(req.Path));
+  return newPath === req.Path ? [] : [[id, newPath]];
+}
+
+// Rename entries for every request under the dragged directory, preserving
+// its subtree paths.
+function directoryRenames(j: DB, oldDir: string, toDir: string): (readonly [t.RequestID, string])[] {
+  const children = childrenOf(j, oldDir);
+  if (children.ids.size === 0 && children.dirs.size === 0)
+    throw new Error(`directory ${oldDir} not found`);
+  if (toDir === oldDir || toDir.startsWith(oldDir + "/"))
+    throw new Error(`cannot move directory ${oldDir} into itself`);
+  const newDir = joinDir(toDir, t.pathToName(oldDir));
+  if (newDir === oldDir)
+    return [];
+  return Object.values(j.requests)
+    .filter(req => req.Path.startsWith(oldDir + "/"))
+    .map(req => [req.ID, newDir + req.Path.slice(oldDir.length)] as const);
+}
+
+function moveRenames(j: DB, drag: t.TreeChild, toDir: string): (readonly [t.RequestID, string])[] {
+  return "r" in drag
+    ? requestRenames(j, drag.r, toDir)
+    : directoryRenames(j, drag.d, toDir);
+}
+
+function assertNoNameClash(j: DB, renames: (readonly [t.RequestID, string])[]): void {
+  const clash = renames.find(([id, newPath]) => Object.values(j.requests).some(r => r.Path === newPath && r.ID !== id));
+  if (clash !== undefined)
+    throw new Error(`request with name ${clash[1]} already exists`);
+}
+
+// order must cover only children toDir actually has after the renames, so it
+// is checked against a post-rename shadow and childrenOf stays the single
+// source of truth for what counts as a child of toDir.
+function assertOrderCoversChildren(post: DB, toDir: string, order: t.TreeChild[]): void {
+  const {ids, dirs} = childrenOf(post, toDir);
+  if (order.some(entry => "r" in entry ? !ids.has(entry.r) : !dirs.has(entry.d)))
+    throw new Error(`entry is not a child of directory ${toDir}`);
+}
+
+function postRenameShadow(j: DB, renames: (readonly [t.RequestID, string])[]): DB {
+  const renamed = new Map(renames);
+  return {
+    ...j,
+    requests: Object.fromEntries(Object.values(j.requests).map(req => {
+      const nextPath = renamed.get(req.ID);
+      return [req.ID, nextPath === undefined ? req : {...req, Path: nextPath}];
+    })),
+  };
+}
+
 // Sidebar drag-and-drop move in one transaction: renames the dragged request
 // (or every request under the dragged directory) into toDir, then persists
 // toDir's full manual child order as computed by the renderer. Children of
@@ -467,50 +527,14 @@ export async function move(
   toDir: string,
   order: t.TreeChild[],
 ): Promise<void> {
-  const renames: (readonly [t.RequestID, string])[] = [];
-  if ("r" in drag) {
-    if (!(drag.r in j.requests))
-      throw new Error(`request ${drag.r} not found`);
-    if (drag.r in j.drafts)
-      throw new Error(`draft ${drag.r} is not part of the sidebar tree`);
-    const req = j.requests[drag.r];
-    const newPath = joinDir(toDir, t.pathToName(req.Path));
-    if (newPath !== req.Path)
-      renames.push([drag.r, newPath]);
-  } else {
-    const oldDir = drag.d;
-    const oldChildren = childrenOf(j, oldDir);
-    if (oldChildren.ids.size === 0 && oldChildren.dirs.size === 0)
-      throw new Error(`directory ${oldDir} not found`);
-    if (toDir === oldDir || toDir.startsWith(oldDir + "/"))
-      throw new Error(`cannot move directory ${oldDir} into itself`);
-    const newDir = joinDir(toDir, t.pathToName(oldDir));
-    if (newDir !== oldDir) {
-      renames.push(...Object.values(j.requests).filter(req => req.Path.startsWith(oldDir + "/")).map(req => [req.ID, newDir + req.Path.slice(oldDir.length)] as const));
-    }
-  }
+  const renames = moveRenames(j, drag, toDir);
 
-  const np = renames.find(([_id, newPath]) => Object.values(j.requests).find(r => r.Path === newPath && r.ID !== _id) !== undefined);
-  if (np !== undefined)
-    throw new Error(`request with name ${np[1]} already exists`);
+  assertNoNameClash(j, renames);
 
   // The db object is the shared in-memory cache: a throw after the renames
   // would leave them applied and silently persist on the next successful
-  // save, so every validation must happen before any mutation. The order is
-  // checked against a post-rename shadow so childrenOf stays the single
-  // source of truth for what counts as a child of toDir.
-  const renamed = new Map(renames);
-  const post: DB = {
-    ...j,
-    requests: Object.fromEntries(Object.values(j.requests).map(req => {
-      const nextPath = renamed.get(req.ID);
-      return [req.ID, nextPath === undefined ? req : {...req, Path: nextPath}];
-    })),
-  };
-  // order must cover only children toDir actually has after the renames
-  const {ids, dirs} = childrenOf(post, toDir);
-  if (order.some(entry => "r" in entry ? !ids.has(entry.r) : !dirs.has(entry.d)))
-    throw new Error(`entry is not a child of directory ${toDir}`);
+  // save, so every validation must happen before any mutation.
+  assertOrderCoversChildren(postRenameShadow(j, renames), toDir, order);
 
   for (const [id, newPath] of renames)
     j.requests[id].Path = newPath;
