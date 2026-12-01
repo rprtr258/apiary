@@ -21,6 +21,10 @@ const api: Api = {
   Delete:    (a1: string                     ): Promise<void>                    => ipcRenderer.invoke("Delete",    a1    ),
   DeleteDir: (a1: string                     ): Promise<void>                    => ipcRenderer.invoke("DeleteDir", a1    ),
   Perform:   (a1: string                     ): Promise<t.HistoryEntry>          => ipcRenderer.invoke("Perform",   a1    ),
+  Settings: {
+    Get: (): Promise<t.Settings> => ipcRenderer.invoke("Settings.Get"),
+    Set: (a1: t.Settings): Promise<t.Settings> => ipcRenderer.invoke("Settings.Set", a1),
+  },
   GRPC: {
     Methods:       (a1: string                        ): Promise<Record<string, string[]>> => ipcRenderer.invoke("GRPC.Methods",       a1        ),
     QueryFake:     (a1: string, a2: string            ): Promise<string>                   => ipcRenderer.invoke("GRPC.QueryFake",     a1, a2    ),
@@ -53,4 +57,3 @@ const api: Api = {
   },
 };
 contextBridge.exposeInMainWorld("api", api);
-

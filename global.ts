@@ -23,6 +23,10 @@ export type Api = {
   Delete:    (_1: string                     ) => Promise<void>,
   DeleteDir: (_1: string                     ) => Promise<void>,
   Perform:   (_1: string                     ) => Promise<t.HistoryEntry>,
+  Settings: {
+    Get: () => Promise<t.Settings>,
+    Set: (_1: t.Settings) => Promise<t.Settings>,
+  },
   GRPC: {
     Methods:       (_1: string                        ) => Promise<Record<string, string[]>>,
     QueryFake:     (_1: string, _2: string            ) => Promise<string>,

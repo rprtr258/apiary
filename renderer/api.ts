@@ -65,6 +65,14 @@ export const api = {
     return await wrap(() => Api.Perform(id), {reqId: id});
   },
 
+  async settingsGet(): Promise<Result<t.Settings>> {
+    return await wrap(() => Api.Settings.Get(), {});
+  },
+
+  async settingsSet(s: t.Settings): Promise<Result<t.Settings>> {
+    return await wrap(() => Api.Settings.Set(s), {s});
+  },
+
   async requestDelete(
     id: t.RequestID,
   ): Promise<Result<void>> {

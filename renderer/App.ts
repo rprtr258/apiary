@@ -1,4 +1,4 @@
-import {LayoutConfig, REQUEST_TAB} from "./layout/types.ts";
+import {LayoutConfig, REQUEST_TAB, SETTINGS_TAB} from "./layout/types.ts";
 import {Container, Tab} from "./layout/manager.ts";
 import * as t from "@/types.ts";
 import {Kinds, Request} from "@/types.ts";
@@ -18,6 +18,7 @@ import {CommandPalette, Item} from "./components/CommandPalette.ts";
 import {sidebar, globalDropdown, newRequestKind, newRequestName, renameID, renameInit, renameValue, sidebarHidden} from "./Sidebar.ts";
 import {plugins, pluginsByKind} from "./plugins/index.ts";
 import {sourceBadge} from "./plugins/source.ts";
+import {loadSettings, settingsView} from "./settings.ts";
 
 function create() {
   const kind = newRequestKind.value!;
@@ -99,9 +100,7 @@ export function getCommandPaletteItems(): Item[] {
         {
           label: "Create new",
           shortcut: ["Ctrl", "N"],
-          perform: () => {
-            command_bar_new_request_kind_visible.value = true;
-          },
+          perform: () => {command_bar_new_request_kind_visible.value = true;},
         },
         {
           label: "Create new directory",
@@ -111,16 +110,12 @@ export function getCommandPaletteItems(): Item[] {
         },
         {
           label: "New draft",
-          perform: () => {
-            command_bar_draft_kind_visible.value = true;
-          },
+          perform: () => {command_bar_draft_kind_visible.value = true;},
         },
         {
           label: "Open",
           shortcut: ["Ctrl", "P"],
-          perform: () => {
-            command_bar_open_visible.value = true;
-          },
+          perform: () => {command_bar_open_visible.value = true;},
         },
         ...(currentID !== null ? (() => {
           const name = t.pathToName(store.requests[currentID].path);
@@ -129,16 +124,12 @@ export function getCommandPaletteItems(): Item[] {
             {
               label: "Run",
               shortcut: ["Ctrl", "Enter"],
-              perform: () => {
-                activeFrameSend?.();
-              },
+              perform: () => activeFrameSend?.(),
             },
             {
               label: isDraft ? `Save current (${name})` : `Rename current (${name})`,
               shortcut: isDraft ? ["Ctrl", "S"] : ["Ctrl", "R"],
-              perform: () => {
-                renameInit(currentID);
-              },
+              perform: () => renameInit(currentID),
             },
             isDraft ? {
               label: "Duplicate current draft",
@@ -153,15 +144,11 @@ export function getCommandPaletteItems(): Item[] {
               },
             } : {
               label: `Duplicate current (${name})`,
-              perform: () => {
-                store.duplicate(currentID);
-              },
+              perform: () => store.duplicate(currentID),
             },
             {
               label: isDraft ? "Delete current draft" : `Delete current (${name})`,
-              perform: () => {
-                store.deleteRequest(currentID);
-              },
+              perform: () => store.deleteRequest(currentID),
             },
           ];
         })() : []),
@@ -173,37 +160,27 @@ export function getCommandPaletteItems(): Item[] {
         {
           label: "Next tab",
           shortcut: ["Ctrl", "PgDown"],
-          perform: () => {
-            store.navigateToTab("next");
-          },
+          perform: () => store.navigateToTab("next"),
         },
         {
           label: "Previous tab",
           shortcut: ["Ctrl", "PgUp"],
-          perform: () => {
-            store.navigateToTab("prev");
-          },
+          perform: () => store.navigateToTab("prev"),
         },
         {
           label: "Close tab",
           shortcut: ["Ctrl", "W"],
-          perform: () => {
-            layout.instance?.closeFocused();
-          },
+          perform: () => layout.instance?.closeFocused(),
         },
         {
           label: "Move tab right",
           shortcut: ["Ctrl", "Shift", "PgDown"],
-          perform: () => {
-            store.moveTab("right");
-          },
+          perform: () => store.moveTab("right"),
         },
         {
           label: "Move tab left",
           shortcut: ["Ctrl", "Shift", "PgUp"],
-          perform: () => {
-            store.moveTab("left");
-          },
+          perform: () => store.moveTab("left"),
         },
       ],
     }] : []),
@@ -213,30 +190,22 @@ export function getCommandPaletteItems(): Item[] {
         {
           label: "Move pane to next group",
           shortcut: ["Alt", "→"],
-          perform: () => {
-            store.movePane("right");
-          },
+          perform: () => store.movePane("right"),
         },
         {
           label: "Move pane to previous group",
           shortcut: ["Alt", "←"],
-          perform: () => {
-            store.movePane("left");
-          },
+          perform: () => store.movePane("left"),
         },
         {
           label: "Move pane to group above",
           shortcut: ["Alt", "↑"],
-          perform: () => {
-            store.movePane("up");
-          },
+          perform: () => store.movePane("up"),
         },
         {
           label: "Move pane to group below",
           shortcut: ["Alt", "↓"],
-          perform: () => {
-            store.movePane("down");
-          },
+          perform: () => store.movePane("down"),
         },
       ],
     }] : []),
@@ -253,6 +222,16 @@ export function getCommandPaletteItems(): Item[] {
           perform: () => {
             // TODO: implement
           },
+        },
+      ],
+    },
+    {
+      label: "App",
+      items: [
+        {
+          label: "Settings",
+          shortcut: ["Ctrl", ","],
+          perform: () => store.openSettings(),
         },
       ],
     },
@@ -470,6 +449,7 @@ function filterNode(node: LayoutConfigNode, validIds: Set<string>): boolean {
 }
 
 export default function(root: HTMLElement) {
+  void loadSettings();
   store.fetch().then(() => preApp(root, store));
 }
 
@@ -505,6 +485,7 @@ function preApp(root: HTMLElement, store: Store) {
 
   layout.init(el_layout, store.layoutConfig, {
     [REQUEST_TAB]: (container, state) => panelkaFactory(container, state as StateRequest),
+    [SETTINGS_TAB]: container => settingsView(container),
     ...Object.fromEntries(plugins.flatMap(plugin => Object.entries(plugin.viewers))),
   }, () => {
     update_empty_state();
@@ -610,6 +591,10 @@ function preApp(root: HTMLElement, store: Store) {
     {
       match: e => e.key === "b" && ctrlOnly(e),
       run: () => sidebarHidden.update(v => !v),
+    },
+    {
+      match: e => e.key === "," && ctrlOnly(e),
+      run: () => store.openSettings(),
     },
     {
       match: e => e.key === "r" && ctrlOnly(e),
