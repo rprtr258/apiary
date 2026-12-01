@@ -58,4 +58,38 @@ describe("NButton", () => {
     expect(button.tagName).toBe("BUTTON");
     expect(button.textContent).toBe("⏳Primary");
   });
+
+  test("stays enabled during click handling, keeping focus", async () => {
+    let disabledDuringClick: boolean | undefined;
+    const button = NButton({
+      on: {click: async () => {
+        disabledDuringClick = button.disabled;
+      }},
+    }, "Toggle").el;
+    document.body.append(button);
+    button.focus();
+
+    button.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(disabledDuringClick).toBe(false);
+    expect(document.activeElement).toBe(button);
+    expect(button.disabled).toBe(false);
+  });
+
+  test("ignores clicks while a previous click is still in flight", async () => {
+    let calls = 0;
+    const button = NButton({
+      on: {click: async () => {
+        calls++;
+        await new Promise(resolve => setTimeout(resolve, 1));
+      }},
+    }, "Once").el;
+
+    button.click();
+    button.click();
+    await new Promise(resolve => setTimeout(resolve, 5));
+
+    expect(calls).toBe(1);
+  });
 });

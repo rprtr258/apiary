@@ -70,7 +70,11 @@ export default function(props: {
     setClass(el, !loading && !disabled && (props.primary ?? false), btnStyles.primary);
 
     setDisplay(el_clock, loading);
-    el.disabled = disabled || loading;
+    // Native disabled is reserved for the static disabled prop: disabling
+    // while loading would drop focus from the clicked (possibly keyboard-
+    // focused) button, and focus is never restored on re-enable. The loading
+    // state is handled by the class above and the onclick guard.
+    el.disabled = disabled;
   }
   update(); // initial update
   return {
