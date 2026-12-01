@@ -10,6 +10,7 @@ import * as grpc from "./database/grpc.ts";
 import * as http_source from "./database/http_source.ts";
 import * as sql_source from "./database/sql_source.ts";
 import * as mcp from "./database/mcp.ts";
+import * as settings from "./settings.ts";
 
 async function get(id: t.RequestID): Promise<Request> {
   const j = await load();
@@ -244,6 +245,16 @@ export function Perform(id: t.RequestID): Promise<t.HistoryEntry> {
     return historyEntry(req.Kind, sent_at, req.Data, response);
   });
 }
+
+export const Settings = {
+  Get(): Promise<t.Settings> {
+    return settings.get();
+  },
+
+  Set(s: t.Settings): Promise<t.Settings> {
+    return settings.set(s);
+  },
+};
 
 export const GRPC = {
   async Methods(id: t.RequestID): Promise<Record<string, string[]>> {

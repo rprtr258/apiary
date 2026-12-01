@@ -3,7 +3,7 @@ import * as t from "@/types.ts";
 import {api} from "./api.ts";
 import {signal, Signal} from "./lib/utils.ts";
 import layout from "./layout.ts";
-import {ItemConfig, LayoutConfig, REQUEST_TAB} from "./layout/types.ts";
+import {ItemConfig, LayoutConfig, REQUEST_TAB, SETTINGS_TAB} from "./layout/types.ts";
 import {ComponentItem, Stack} from "./layout/manager.ts";
 import notification from "./lib/notification.ts";
 import {lastConnectionSeed, recordLastConnection} from "./lastConnection.ts";
@@ -125,6 +125,7 @@ export type Store = {
   rename(id: t.RequestID, newName: string): Promise<void>,
   move(drag: t.TreeChild, toDir: string, order: t.TreeChild[], renames: Record<t.RequestID, string>): Promise<void>,
   openViewer<S extends ViewerState>(titlePart: string, componentType: string, state: S): void,
+  openSettings(): void,
   navigateToTab(direction: "next" | "prev"): void,
   selectTabByIndex(index: number): void,
   selectPaneByIndex(index: number): void,
@@ -317,6 +318,14 @@ export const store = ((): Store => {
         t.pathToName(this.requests[state.sourceID].path) :
         state.sourceID;
       layout.instance?.addItem(`${sourceName}/${titlePart}`, componentType, state);
+    },
+    openSettings(): void {
+      const existing = findExistingTab(SETTINGS_TAB);
+      if (existing !== undefined) {
+        layout.instance?.focus(existing);
+        return;
+      }
+      layout.instance?.addItem("Settings", SETTINGS_TAB, {});
     },
     navigateToTab(direction: "next" | "prev"): void {
       const active = layout.instance?.activeTab();

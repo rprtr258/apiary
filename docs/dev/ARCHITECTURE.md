@@ -122,6 +122,16 @@ All backend access goes through `renderer/api.ts` -> `window.api`.
 
 Per-kind localStorage record of the connection fields (HTTP `url`, SQL/SQLSource `dsn`+`database`, Redis `dsn`, gRPC `target`, HTTPSource `serverUrl`) seen at the perform/update call sites in `store.ts`. `createRequest`/`createDraft` read it back and pass the fragment through the optional `Create`/`CreateDraft` data argument, which the main process spreads over `emptyRequestForKind`; kinds without a connection target (MCP, jq, md, diff) are never recorded, and each kind tracks only its own fragment.
 
+### App settings
+
+**Backend**: `main/settings.ts` (facade: `main/api.ts` `Settings.Get`/`Settings.Set`; contract in `global.ts` as `t.Settings`)
+
+`settings.json` lives next to `db.json` (same directory, so `APIARY_DB_PATH` moves both). `get()` is a pure read: missing or unparseable file (or a field of the wrong type) yields `defaultSettings` per field; unknown fields pass through so a file written by a newer build survives a rewrite. Reads never materialize the file - the first `set()` (atomic tmp+rename, like db.ts) creates it, keeping settings reads side-effect-free for `http.send()`, which consults `httpTimeoutSec` on every perform. No caching: the file is tiny and external hand edits are visible immediately.
+
+**Frontend**: `renderer/settings.ts` (state + the settings tab view)
+
+`settings` signal (null until first `Settings.Get`) plus `loadSettings`/`updateSettings`. The settings tab is not a request Kind: it is the `SETTINGS_TAB` layout componentType (persisted in saved layouts like any tab, so it restores on restart), opened at most once via `store.openSettings()` (focus existing or create) from the sidebar gear, the command palette and `Ctrl+,`, registered as a factory in `App.ts` next to `REQUEST_TAB`.
+
 ### Frontend: App
 
 **File**: `renderer/App.ts`
@@ -154,7 +164,7 @@ A draft is a real `db.json` record of a performable kind (`shared/types.ts` `Dra
 
 ### Electron IPC (`main.ts` + `preload.ts` + `global.d.ts`)
 
-- `main.ts`: one `ipcMain.handle()` per channel - entry CRUD (`List`, `Get`, `Create`, `Duplicate`, `Read`, `Rename`, `Move`, `Update`, `Delete`, `DeleteDir`), `Perform`, and namespaced channels (`GRPC.*`, `SQL.*`, `SQLSource.*`, `HTTPSource.*`, `MCP.*`)
+- `main.ts`: one `ipcMain.handle()` per channel - entry CRUD (`List`, `Get`, `Create`, `Duplicate`, `Read`, `Rename`, `Move`, `Update`, `Delete`, `DeleteDir`), `Perform`, namespaced channels (`GRPC.*`, `SQL.*`, `SQLSource.*`, `HTTPSource.*`, `MCP.*`), and `Settings.Get`/`Settings.Set`
 - `preload.ts`: `contextBridge.exposeInMainWorld("api", api)` mirrors every channel (plus `versions`)
 - `global.d.ts`: the `Api` interface - the declared IPC contract. Note `skipLibCheck` leaves `.d.ts` internals unchecked by both `bun check` and `tsc`; the compile-checked binding is `preload.ts`'s `const api: Api` assignment, which mirrors every signature.
 

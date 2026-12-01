@@ -6,6 +6,7 @@ import * as t from "@/types.ts";
 import * as api from "./main/api.ts";
 import {logRenderer, startFileLogging} from "./main/logfile.ts";
 import {Request, setDBPath, flushSave} from "./main/db.ts";
+import {setSettingsPath} from "./main/settings.ts";
 
 const version = data.version;
 
@@ -13,6 +14,7 @@ const version = data.version;
 // same db is found regardless of cwd; APIARY_DB_PATH overrides it (e2e tests).
 const dbPath = process.env["APIARY_DB_PATH"] ?? path.join(app.getPath("appData"), data.name, "db.json");
 setDBPath(dbPath);
+setSettingsPath(path.join(path.dirname(dbPath), "settings.json"));
 
 // App logs (main-process console + forwarded renderer console) go next to
 // db.json, under the same APIARY_DB_PATH override so e2e runs don't clobber the
@@ -97,6 +99,8 @@ ipcMain.handle("Update", (_, id: string, data: Request["Data"]) => api.Update(id
 ipcMain.handle("Delete", (_, id: string) => api.Delete(id));
 ipcMain.handle("DeleteDir", (_, dir: string) => api.DeleteDir(dir));
 ipcMain.handle("Perform", (_, id: string) => api.Perform(id));
+ipcMain.handle("Settings.Get", () => api.Settings.Get());
+ipcMain.handle("Settings.Set", (_, s: t.Settings) => api.Settings.Set(s));
 ipcMain.handle("GRPC.Methods", (_, id: string) => api.GRPC.Methods(id));
 ipcMain.handle("GRPC.QueryFake", (_, target: string, method: string) => api.GRPC.QueryFake(target, method));
 ipcMain.handle("GRPC.QueryValidate", (_, target: string, method: string, payload: string) => api.GRPC.QueryValidate(target, method, payload));

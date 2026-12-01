@@ -40,3 +40,8 @@ export type LayoutConfig = {
 // componentType of the built-in request tab. The value is persisted in saved
 // layouts (localStorage), so renaming it would orphan restored tabs.
 export const REQUEST_TAB = "MyComponent";
+
+// componentType of the singleton settings tab; open at most once via
+// store.openSettings (gear, command palette, Ctrl+,). Also persisted in saved
+// layouts, so the same rename caveat applies.
+export const SETTINGS_TAB = "Settings";
