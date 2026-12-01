@@ -195,13 +195,110 @@ describe("TableFilter", () => {
     expect(rowByTestId(el, "filter-manual-row")?.style.display).toBe("none");
   });
 
-  test("mode switch re-applies the other mode's current filter", async () => {
+  test("switching back to structured re-applies the builder filter", async () => {
     const {el, applied} = makeFilter();
     setColumn(el, "id");
     setValue(inputByTestId(el, "filter-value"), "7");
     await waitFor(() => expect(applied).toHaveLength(1));
     buttonByText(el, "Manual").click();
-    // the manual expression is empty, so the filter is removed
+    expect(inputByTestId(el, "filter-expr").value).toBe("id = 7");
+    setValue(inputByTestId(el, "filter-expr"), "name LIKE 'a%'");
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "manual", expr: "name LIKE 'a%'"}));
+    buttonByText(el, "Structured").click();
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "7"}));
+  });
+
+  test("switching to manual restores the expression from the builder, discarding edits", async () => {
+    const {el, applied} = makeFilter();
+    setColumn(el, "id");
+    setValue(inputByTestId(el, "filter-value"), "7");
+    await waitFor(() => expect(applied).toHaveLength(1));
+    buttonByText(el, "Manual").click();
+    setValue(inputByTestId(el, "filter-expr"), "name LIKE 'a%'");
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "manual", expr: "name LIKE 'a%'"}));
+    buttonByText(el, "Structured").click();
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "7"}));
+    buttonByText(el, "Manual").click();
+    // the edited expression is discarded; the builder predicate is restored
+    // as text and stays applied
+    expect(inputByTestId(el, "filter-expr").value).toBe("id = 7");
+    await sleep(20);
+    expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "7"});
+  });
+
+  test("builder edits between toggles are re-carried into the manual expression", async () => {
+    const {el, applied} = makeFilter();
+    setColumn(el, "id");
+    setValue(inputByTestId(el, "filter-value"), "1");
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
+    buttonByText(el, "Manual").click();
+    expect(inputByTestId(el, "filter-expr").value).toBe("id = 1");
+    // NButton re-enables itself a microtask after a click; yield or the next click is swallowed
+    await sleep(0);
+    buttonByText(el, "Structured").click();
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
+    setValue(inputByTestId(el, "filter-value"), "2");
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "2"}));
+    buttonByText(el, "Manual").click();
+    expect(inputByTestId(el, "filter-expr").value).toBe("id = 2");
+    // the re-carried predicate stays applied as a builder filter
+    await sleep(20);
+    expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "2"});
+  });
+
+  test("clearing the builder filter empties the carried manual expression", async () => {
+    const {el, applied} = makeFilter();
+    setColumn(el, "id");
+    setValue(inputByTestId(el, "filter-value"), "1");
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
+    buttonByText(el, "Manual").click();
+    await sleep(0); // NButton re-enables itself a microtask after a click
+    buttonByText(el, "Structured").click();
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
+    setValue(inputByTestId(el, "filter-value"), "");
     await waitFor(() => expect(applied.at(-1)).toBeNull());
+    buttonByText(el, "Manual").click();
+    expect(inputByTestId(el, "filter-expr").value).toBe("");
+    await sleep(20);
+    expect(applied.at(-1)).toBeNull();
+  });
+
+  test("toggling to manual mid-debounce flushes the pending builder apply", async () => {
+    const {el, applied} = makeFilter();
+    setColumn(el, "id");
+    setValue(inputByTestId(el, "filter-value"), "1");
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
+    buttonByText(el, "Manual").click();
+    await sleep(0); // NButton re-enables itself a microtask after a click
+    buttonByText(el, "Structured").click();
+    await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
+    setValue(inputByTestId(el, "filter-value"), "2");
+    buttonByText(el, "Manual").click(); // before the 5ms debounce fires
+    expect(inputByTestId(el, "filter-expr").value).toBe("id = 2");
+    expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "2"});
+    await sleep(20);
+    expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "2"});
+  });
+
+  test("toggling to manual carries the builder filter over as text, keeping it applied", async () => {
+    const {el, applied} = makeFilter();
+    setColumn(el, "name");
+    setValue(inputByTestId(el, "filter-value"), "abc");
+    await waitFor(() => expect(applied).toHaveLength(1));
+    buttonByText(el, "Manual").click();
+    expect(inputByTestId(el, "filter-expr").value).toBe("name = abc");
+    // the carried text is not applied as is; the builder predicate stays active
+    await sleep(20);
+    expect(applied).toHaveLength(1);
+    expect(applied.at(-1)).toEqual({kind: "simple", column: "name", op: "=", value: "abc"});
+  });
+
+  test("null-check builder filter carries over as column-op text", async () => {
+    const {el} = makeFilter();
+    setColumn(el, "name");
+    selectOp(el, "is null");
+    await sleep(20);
+    buttonByText(el, "Manual").click();
+    expect(inputByTestId(el, "filter-expr").value).toBe("name is null");
   });
 });
