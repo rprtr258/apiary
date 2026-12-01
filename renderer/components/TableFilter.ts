@@ -73,7 +73,9 @@ export default function TableFilter(
     }},
   });
   // Which operators are offered depends on the picked column's nullability,
-  // so the op select is rebuilt on column changes.
+  // so the op select is rebuilt on column changes; it keeps a fixed width
+  // because a native select sizes to its widest option, and the option set
+  // (widest entry "is not null") changes when nullability does.
   const el_op_slot = m("div", {style: {display: "contents"}});
   function rebuildOpSelect(): void {
     const col = columns().find(c => c.name === column);
@@ -81,7 +83,7 @@ export default function TableFilter(
       options: (col !== undefined && !col.nullable ? VALUE_OPS : [...VALUE_OPS, ...NULL_OPS])
         .map(o => ({label: o, value: o})),
       label: op,
-      style: {flexShrink: "0"},
+      style: {width: "110px", flexShrink: "0"},
       on: {update: next => {
         op = next;
         // Null checks ignore the value input: disable and clear it so the
@@ -140,10 +142,37 @@ export default function TableFilter(
     el_label_manual.style.visibility = manual ? "hidden" : "";
     el_label_builder.style.visibility = manual ? "" : "hidden";
   }
+  // Builder filter as editable text ("column op value", "column is null")
+  // for carrying it into the manual expression; empty when the builder holds
+  // no complete filter.
+  const builderText = (): string => {
+    const f = builderFilter();
+    if (f === null || f.kind !== "simple")
+      return "";
+    return f.value === null ? `${f.column} ${f.op}` : `${f.column} ${f.op} ${f.value}`;
+  };
+
   function setManual(next: boolean): void {
     manual = next;
     renderMode();
-    schedule(); // mode switch switches to the other filter definition
+    if (manual) {
+      // The expression is a view of the builder filter: every switch to
+      // manual discards its previous content and restores it from the
+      // builder. The carried text is not applied as is (its raw form is not
+      // valid SQL for string values) — the builder predicate stays applied;
+      // a pending debounce is flushed at once.
+      expr = builderText();
+      el_expr.value = expr;
+      if (expr !== "") {
+        const pending = timer !== undefined;
+        clearTimeout(timer);
+        timer = undefined;
+        if (pending)
+          on.apply(builderFilter());
+        return;
+      }
+    }
+    schedule(); // mode switch applies the filter of the mode being entered
   }
   renderMode();
 
