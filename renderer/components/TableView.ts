@@ -520,7 +520,7 @@ export function DataTable() {
         columnWidths = columns.map((c, i) => clamp(
           Math.max(
             c.length*12,
-            Math.max(...rows.map(r => String(r[i]).length))*10,
+            rows.reduce((width, r) => Math.max(String(r[i]).length, width), 0)*10,
           ),
           50,
           200,
@@ -562,8 +562,9 @@ export function DataTable() {
         handle.style.gridRowStart = `span ${rows.length+1}`;
 
       const sortColumnMap = new Map(sortColumns.map(sc => [sc.column, sc]));
-      el_table.replaceChildren(
-        ...columns.flatMap((c, i) => [
+      const fragment = document.createDocumentFragment();
+      for (const [i, c] of columns.entries()) {
+        fragment.append(
           addSort !== undefined || removeSort !== undefined
             ? render_column_with_sort(
                 c,
@@ -577,9 +578,13 @@ export function DataTable() {
               )
             : render_column(c, types[i]),
           resizeHandles[i],
-        ]),
-        ...rows.flatMap((r, j) => columns.map((_, i) => renderBodyCell(r, j, i))),
-      );
+        );
+      }
+      for (const [j, r] of rows.entries()) {
+        for (let i = 0; i < columns.length; i++)
+          fragment.append(renderBodyCell(r, j, i));
+      }
+      el_table.replaceChildren(fragment);
 
       updateColumnWidths();
   }

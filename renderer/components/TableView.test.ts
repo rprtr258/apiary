@@ -532,3 +532,21 @@ describe("TableViewer toolbar", () => {
     expect((performCalls.at(-1)![1] as t.TableRead).filter).toEqual({kind: "simple", column: "id", op: "=", value: "1"});
   });
 });
+
+describe("DataTable large results", () => {
+  // Engine calls cap the number of arguments they can carry (~124k in V8,
+  // ~638k in JSC) and throw "Maximum call stack size exceeded" past the
+  // limit, so renderTable must never pass a data-proportional argument list
+  // to an engine call. 200k rows sits above V8's limit while staying within
+  // what happy-dom renders in a test (~12s, ~4GB).
+  test("response with rows beyond the engine's call-argument limit does not throw", () => {
+    const table = DataTable();
+    table.update({
+      columns: ["id"],
+      typenames: ["int4"],
+      types: [t.ColumnType.NUMBER],
+      rows: Array.from({length: 200000}, (_, i) => [i] as t.RowValue[]),
+      on: {},
+    });
+  }, 60000);
+});
