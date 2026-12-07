@@ -514,79 +514,79 @@ export function DataTable() {
   function renderTable(): void {
     if (lastProps === undefined)
       return;
+
     const {columns, rows, typenames, types, sortColumns = [], on: {addSort, removeSort}} = lastProps;
+    if (columnWidths.length !== columns.length) {
+      columnWidths = columns.map((c, i) => clamp(
+        Math.max(
+          c.length*12,
+          rows.reduce((width, r) => Math.max(String(r[i]).length, width), 0)*10,
+        ),
+        50,
+        200,
+      ));
+      resizeHandles = columnWidths.map((_, i) => {
+        const handle = m("div", {
+          style: {
+            width: "5px",
+            cursor: "col-resize",
+            pointerEvents: "auto",
+          },
+          class: split_styles.default,
+          onmousedown: (e: MouseEvent) => {
+            e.preventDefault();
 
-      if (columnWidths.length !== columns.length) {
-        columnWidths = columns.map((c, i) => clamp(
-          Math.max(
-            c.length*12,
-            rows.reduce((width, r) => Math.max(String(r[i]).length, width), 0)*10,
-          ),
-          50,
-          200,
-        ));
-        resizeHandles = columnWidths.map((_, i) => {
-          const handle = m("div", {
-            style: {
-              width: "5px",
-              cursor: "col-resize",
-              pointerEvents: "auto",
-            },
-            class: split_styles.default,
-            onmousedown: (e: MouseEvent) => {
-              e.preventDefault();
+            resizingColumnIndex = some(i);
+            startX = e.clientX;
+            startWidth = columnWidths[i];
 
-              resizingColumnIndex = some(i);
-              startX = e.clientX;
-              startWidth = columnWidths[i];
-
-              document.addEventListener("mousemove", handleMouseMove);
-              document.addEventListener("mouseup", handleMouseUp);
-            },
-            onmouseenter: () => {
-              if (resizingColumnIndex.isNone())
-                return;
-              setHighlight(handle, true);
-            },
-            onmouseleave: () => {
-              if (resizingColumnIndex.isSome())
-                return;
-              setHighlight(handle, false);
-            },
-          });
-          return handle;
+            document.addEventListener("mousemove", handleMouseMove);
+            document.addEventListener("mouseup", handleMouseUp);
+          },
+          onmouseenter: () => {
+            if (resizingColumnIndex.isNone())
+              return;
+            setHighlight(handle, true);
+          },
+          onmouseleave: () => {
+            if (resizingColumnIndex.isSome())
+              return;
+            setHighlight(handle, false);
+          },
         });
-      }
+        return handle;
+      });
+    }
 
-      for (const handle of resizeHandles)
-        handle.style.gridRowStart = `span ${rows.length+1}`;
+    for (const handle of resizeHandles)
+      handle.style.gridRowStart = `span ${rows.length+1}`;
 
-      const sortColumnMap = new Map(sortColumns.map(sc => [sc.column, sc]));
-      const fragment = document.createDocumentFragment();
-      for (const [i, c] of columns.entries()) {
-        fragment.append(
-          addSort !== undefined || removeSort !== undefined
-            ? render_column_with_sort(
-                c,
-                types[i],
-                typenames[i],
-                sortColumnMap.get(c),
-                {
-                  addSort: dir => addSort?.(c, dir),
-                  removeSort: () => removeSort?.(c),
-                },
-              )
-            : render_column(c, types[i]),
-          resizeHandles[i],
-        );
-      }
-      for (const [j, r] of rows.entries()) {
-        for (let i = 0; i < columns.length; i++)
-          fragment.append(renderBodyCell(r, j, i));
-      }
-      el_table.replaceChildren(fragment);
+    const sortColumnMap = new Map(sortColumns.map(sc => [sc.column, sc]));
+    const fragment = document.createDocumentFragment();
+    for (const [i, c] of columns.entries()) {
+      fragment.append(
+        addSort !== undefined || removeSort !== undefined
+          ? render_column_with_sort(
+              c,
+              types[i],
+              typenames[i],
+              sortColumnMap.get(c),
+              {
+                addSort: dir => addSort?.(c, dir),
+                removeSort: () => removeSort?.(c),
+              },
+            )
+          : render_column(c, types[i]),
+        resizeHandles[i],
+      );
+    }
+    for (const [j, r] of rows.entries()) {
+      for (let i = 0; i < columns.length; i++)
+        fragment.append(renderBodyCell(r, j, i));
+    }
+    el_table.replaceChildren(fragment);
 
-      updateColumnWidths();
+    updateColumnWidths();
   }
 
   return {
