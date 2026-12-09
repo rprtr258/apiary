@@ -16,127 +16,127 @@ const transportOptions = transports.map(transport => ({label: transport, value: 
 export default sourceViewer<Request>(({el, request, requestID, update}) => {
   const statusLabel = StatusLabel();
 
-      // Check connection by listing tools and prompts; status is set from the
-      // result. The same result refreshes the sidebar cache so it stays in
-      // sync with the current server params.
-      async function updateConnectionStatus(): Promise<void> {
-        const res = await api.mcpListItems(requestID);
-        seedMCP(requestID, res);
-        statusLabel.setStatus(res.map_or_else(
-          items => `Connected! ${items.tools.length} tools, ${items.prompts.length} prompts, ${items.resources.length} resources available.`,
-          err => `Connection failed: ${err}`,
-        ), res.kind === "ok");
-      };
+  // Check connection by listing tools and prompts; status is set from the
+  // result. The same result refreshes the sidebar cache so it stays in
+  // sync with the current server params.
+  async function updateConnectionStatus(): Promise<void> {
+    const res = await api.mcpListItems(requestID);
+    seedMCP(requestID, res);
+    statusLabel.setStatus(res.map_or_else(
+      items => `Connected! ${items.tools.length} tools, ${items.prompts.length} prompts, ${items.resources.length} resources available.`,
+      err => `Connection failed: ${err}`,
+    ), res.kind === "ok");
+  };
 
-      async function update_request(patch: Partial<Request>): Promise<void> {
-        Object.assign(request, patch);
-        await update(patch);
-        invalidateMCP(requestID);
-        await updateConnectionStatus();
-      };
+  async function update_request(patch: Partial<Request>): Promise<void> {
+    Object.assign(request, patch);
+    await update(patch);
+    invalidateMCP(requestID);
+    await updateConnectionStatus();
+  };
 
-      const transportSelect = NSelect<t.MCPTransport>({
-        label: request.transport,
-        options: transportOptions,
-        on: {update: transport => {
-          update_request((() => {
-            switch (transport) {
-            case "stdio":
-              return {transport: "stdio", command: "", args: [], env: []};
-            case "http":
-            case "sse":
-              return request.transport === "stdio" ? {
-                transport,
-                url: "",
-                headers: [],
-              } : {
-                transport,
-                url: request.url,
-                headers: request.headers,
-              };
-            }
-          })());
-          renderFields();
-        }},
-      });
-
-      const fieldsContainer = m("div", {style: {display: "flex", flexDirection: "column", gap: ".5em"}});
-
-      function fieldRow(labelText: string, field: HTMLElement): HTMLElement {
-        return m("div", {style: {display: "flex", alignItems: "center", gap: ".5em"}},
-          m("label", {style: {width: "5em", flexShrink: "0", whiteSpace: "nowrap"}}, labelText),
-          field,
-        );
-      }
-
-      function renderFields(): void {
-        fieldsContainer.replaceChildren(...(() => {
-          switch (request.transport) {
-          case "stdio": {
-            const commandInput = NInput({
-              placeholder: "bunx",
-              value: request.command,
-              style: {flex: "1"},
-              on: {update: (v: string) => update_request({command: v})},
-            });
-            const argsInput = NInput({
-              placeholder: "-y @modelcontextprotocol/server-filesystem /tmp",
-              value: request.args.join(" "),
-              style: {flex: "1"},
-              on: {update: (v: string) => update_request({args: v.split(" ").map(a => a.trim()).filter(a => a !== "")})},
-            });
-            const envList = ParamsList({
-              value: request.env,
-              on: {update: (value: t.KV[]) => update_request({env: value})},
-            });
-            envList.style.flex = "1";
-            return [
-              fieldRow("Command", commandInput),
-              fieldRow("Args", argsInput),
-              fieldRow("Env", envList),
-            ];
-          }
-          case "http":
-          case "sse": {
-            const urlInput = NInput({
-              placeholder: "https://example.com/mcp",
-              value: request.url,
-              style: {flex: "1"},
-              on: {update: (v: string) => update_request({url: v})},
-            });
-            const headersList = ParamsList({
-              value: request.headers,
-              on: {update: (value: t.KV[]) => update_request({headers: value})},
-            });
-            headersList.style.flex = "1";
-            return [
-              fieldRow("URL", urlInput),
-              fieldRow("Headers", headersList),
-            ];
-          }
-          }
-        })());
-      }
-
+  const transportSelect = NSelect<t.MCPTransport>({
+    label: request.transport,
+    options: transportOptions,
+    on: {update: transport => {
+      update_request((() => {
+        switch (transport) {
+        case "stdio":
+          return {transport: "stdio", command: "", args: [], env: []};
+        case "http":
+        case "sse":
+          return request.transport === "stdio" ? {
+            transport,
+            url: "",
+            headers: [],
+          } : {
+            transport,
+            url: request.url,
+            headers: request.headers,
+          };
+        }
+      })());
       renderFields();
+    }},
+  });
 
-      transportSelect.el.style.flex = "1";
+  const fieldsContainer = m("div", {style: {display: "flex", flexDirection: "column", gap: ".5em"}});
 
-      const el_connection = NInputGroup({
-        style: {
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: ".8em",
-          padding: "0 3em",
-        },
-      }, [
-        fieldRow("Transport", transportSelect.el),
-        fieldsContainer,
-        statusLabel.el,
-      ]);
+  function fieldRow(labelText: string, field: HTMLElement): HTMLElement {
+    return m("div", {style: {display: "flex", alignItems: "center", gap: ".5em"}},
+      m("label", {style: {width: "5em", flexShrink: "0", whiteSpace: "nowrap"}}, labelText),
+      field,
+    );
+  }
 
-      el.replaceChildren(el_connection);
-      updateConnectionStatus();
+  function renderFields(): void {
+    fieldsContainer.replaceChildren(...(() => {
+      switch (request.transport) {
+      case "stdio": {
+        const commandInput = NInput({
+          placeholder: "bunx",
+          value: request.command,
+          style: {flex: "1"},
+          on: {update: (v: string) => update_request({command: v})},
+        }).el;
+        const argsInput = NInput({
+          placeholder: "-y @modelcontextprotocol/server-filesystem /tmp",
+          value: request.args.join(" "),
+          style: {flex: "1"},
+          on: {update: (v: string) => update_request({args: v.split(" ").map(a => a.trim()).filter(a => a !== "")})},
+        }).el;
+        const envList = ParamsList({
+          value: request.env,
+          on: {update: (value: t.KV[]) => update_request({env: value})},
+        });
+        envList.style.flex = "1";
+        return [
+          fieldRow("Command", commandInput),
+          fieldRow("Args", argsInput),
+          fieldRow("Env", envList),
+        ];
+      }
+      case "http":
+      case "sse": {
+        const urlInput = NInput({
+          placeholder: "https://example.com/mcp",
+          value: request.url,
+          style: {flex: "1"},
+          on: {update: (v: string) => update_request({url: v})},
+        }).el;
+        const headersList = ParamsList({
+          value: request.headers,
+          on: {update: (value: t.KV[]) => update_request({headers: value})},
+        });
+        headersList.style.flex = "1";
+        return [
+          fieldRow("URL", urlInput),
+          fieldRow("Headers", headersList),
+        ];
+      }
+      }
+    })());
+  }
+
+  renderFields();
+
+  transportSelect.el.style.flex = "1";
+
+  const el_connection = NInputGroup({
+    style: {
+      height: "100%",
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "center",
+      gap: ".8em",
+      padding: "0 3em",
+    },
+  }, [
+    fieldRow("Transport", transportSelect.el),
+    fieldsContainer,
+    statusLabel.el,
+  ]);
+
+  el.replaceChildren(el_connection);
+  updateConnectionStatus();
 });

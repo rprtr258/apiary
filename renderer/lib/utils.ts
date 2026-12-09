@@ -31,15 +31,15 @@ export function clone(n: DOMNode): DOMNode {
   return n === null ? null :
     n instanceof Node ? n.cloneNode(true) as DOMNode :
     typeof n === "string" ? n :
-      n.map(clone);
+    n.map(clone);
 }
 
 function flatten(n: DOMNode): BaseDOMNode[] {
   switch (true) {
-    case n === null: return [];
-    case n instanceof Node: return [n];
-    case typeof n === "string": return [n];
-    default: return n.flatMap(flatten);
+  case n === null: return [];
+  case n instanceof Node: return [n];
+  case typeof n === "string": return [n];
+  default: return n.flatMap(flatten);
   }
 }
 
@@ -81,7 +81,7 @@ function appendChildNodes(el: HTMLElement, children: DOMNode[]): void {
     el.append(
       child instanceof Node ? child :
       typeof child === "string" ? document.createTextNode(child) :
-        child[0]);
+      child[0]);
   }
 }
 
@@ -94,10 +94,10 @@ export function m<K extends keyof HTMLElementTagNameMap>(
   const el = document.createElement(tag);
   Object.assign(el.style, props.style ?? {});
   if (props.innerHTML !== undefined) {
-      el.innerHTML = props.innerHTML;
-      if (children.length !== 0) {
-        throw new Error("Can't use innerHTML with children");
-      }
+    el.innerHTML = props.innerHTML;
+    if (children.length !== 0) {
+      throw new Error("Can't use innerHTML with children");
+    }
   }
   applyProps(el, props);
   appendChildNodes(el, children);

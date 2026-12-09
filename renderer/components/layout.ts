@@ -198,8 +198,8 @@ export function NModal({title, text, on}: NModalProps, ...children: DOMNode[]) {
         return on.close();
 
       switch (id) {
-        case "positive": on.positive_click(); break;
-        case "negative": on.negative_click(); break;
+      case "positive": on.positive_click(); break;
+      case "negative": on.negative_click(); break;
       }
       modal.display = false;
     }, show: on.show},

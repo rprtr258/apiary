@@ -33,19 +33,20 @@ function render(v: t.RowValue): DOMNode {
 }
 
 function render_column(c: string, typ: string) {
-  return m("div", {
-    style: {
-      display: "flex",
-      justifyContent: "center",
-      gap: "0.5em",
-      overflow: "clip",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-      cursor: "default",
-      padding: "3px 5px",
+  return m("div",
+    {
+      style: {
+        display: "flex",
+        justifyContent: "center",
+        gap: "0.5em",
+        overflow: "clip",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+        cursor: "default",
+        padding: "3px 5px",
+      },
+      title: `${c} : ${typ}`,
     },
-    title: `${c} : ${typ}`,
-  },
     c,
     m("div", {}, NIcon({
       size: 15,
@@ -55,7 +56,7 @@ function render_column(c: string, typ: string) {
         typ === "string" ? ItalicOutlined :
         typ === "bool" ? CheckSquareOutlined :
         typ === "time" ? ClockCircleOutlined :
-          QuestionCircleOutlined,
+        QuestionCircleOutlined,
     })),
   );
 }
@@ -85,29 +86,33 @@ function render_column_with_sort(
   const sortDirection = sortInfo?.direction;
   const sortOrder = sortInfo?.order;
 
-  return m("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: "0.5em",
-      overflow: "clip",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-      cursor: "default",
-      padding: "3px 5px",
-    },
-    title: `${c} : ${typename}${isSorted ? ` (Sorted ${sortDirection === "asc" ? "ascending" : "descending"}${sortOrder !== undefined && sortOrder > 1 ? `, priority ${sortOrder}` : ""})` : ""}`,
-  },
-    m("div", {
+  return m("div",
+    {
       style: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: "0.5em",
+        overflow: "clip",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+        cursor: "default",
+        padding: "3px 5px",
+      },
+      title: (() => {
+        const dir = sortDirection === "asc" ? "ascending" : "descending";
+        const priority = sortOrder !== undefined && sortOrder > 1 ? `, priority ${sortOrder}` : "";
+        return `${c} : ${typename}${isSorted ? ` (Sorted ${dir}${priority})` : ""}`;
+      })(),
+    },
+    m("div",
+      {style: {
         display: "flex",
         alignItems: "center",
         gap: "0.3em",
         flex: "1",
         minWidth: "0",
-      },
-    },
+      }},
       c,
       m("div", {}, NIcon({
         size: 15,
@@ -115,14 +120,13 @@ function render_column_with_sort(
         component: column_type_icons[typ] ?? QuestionCircleOutlined,
       })),
     ),
-    m("div", {
-      style: {
+    m("div",
+      {style: {
         display: "flex",
         alignItems: "center",
         gap: "0.2em",
         flexShrink: "0",
-      },
-    },
+      }},
       sortOrder !== undefined && sortOrder > 1 ? m("span", {
         style: {
           fontSize: "0.7em",

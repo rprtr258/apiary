@@ -31,10 +31,10 @@ type StyleDeclarations = string | Partial<CSSStyleDeclaration>;
 
 function declarations(s: StyleDeclarations): string {
   return typeof s === "string" ? s :
-    Object.entries(s)
-      .filter((entry): entry is [string, string] => typeof entry[1] === "string")
-      .map(([k, v]) => `${camelToKebab(k)}: ${v}`)
-      .join("; ");
+      Object.entries(s)
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+        .map(([k, v]) => `${camelToKebab(k)}: ${v}`)
+        .join("; ");
 }
 
 export const css = Object.assign((s: StyleDeclarations, extra?: Record<string, StyleDeclarations>): string => {

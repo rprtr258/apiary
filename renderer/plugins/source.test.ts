@@ -266,11 +266,11 @@ describe("source listing load (row expanded on start)", () => {
       }
     }());
 
-// Module-level caches (keyed by request id) survive --rerun-each file
-// repetitions, so fixed ids would make repetitions 2+ skip the fetch the
-// regression is about. A fresh id per file run keeps every repetition on the
-// fresh-fetch path.
-const freshID = (name: string): string => `${name}-${crypto.randomUUID()}`;
+  // Module-level caches (keyed by request id) survive --rerun-each file
+  // repetitions, so fixed ids would make repetitions 2+ skip the fetch the
+  // regression is about. A fresh id per file run keeps every repetition on the
+  // fresh-fetch path.
+  const freshID = (name: string): string => `${name}-${crypto.randomUUID()}`;
 
   test("sql source subitems load when the row is expanded on start", async () => {
     const id = freshID("test-sql-source");

@@ -24,8 +24,8 @@ export default function EndpointViewer(
     const content = endpointInfo.requestBody?.content;
     const schema: JSONSchema7 | undefined =
       content !== undefined && "application/json" in content ?
-      content["application/json"].schema :
-      undefined;
+        content["application/json"].schema :
+        undefined;
 
     const exampleRes = await api.requestGenerateExampleRequestHTTPSource(sourceID, {method: endpointInfo.method, path: endpointInfo.path});
     if (exampleRes.kind === "err") {

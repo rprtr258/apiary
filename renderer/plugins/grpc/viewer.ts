@@ -109,7 +109,7 @@ export default function(
     placeholder: "Addr",
     value: "",
     on: {update: (target: string) => update_request({target})},
-  });
+  }).el;
   const el_input_group = NInputGroup({style: {
     gridColumn: "span 2",
     display: "grid",

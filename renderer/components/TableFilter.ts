@@ -110,7 +110,7 @@ export default function TableFilter(
         return; // no column picked: value edits cannot form a filter, no apply
       schedule();
     }},
-  });
+  }).el;
   const el_expr = NInput({
     placeholder: "SQL condition, e.g. name LIKE 'a%' AND age >= 18",
     style: {flex: "1 1 200px"},
@@ -118,7 +118,7 @@ export default function TableFilter(
       expr = v;
       schedule();
     }},
-  });
+  }).el;
 
   const el_builder = m("div", {"data-testid": "filter-builder-row", style: {display: "flex", alignItems: "center", flex: "1", minWidth: "0"}},
     el_column.el,

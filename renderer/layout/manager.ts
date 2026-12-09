@@ -18,10 +18,10 @@ function edgeOf(
   const dx = (x - r.left) / r.width;
   const dy = (y - r.top) / r.height;
   return dx < 0.33 ? "left" :
-         dx > 0.67 ? "right" :
-         dy < 0.33 ? "top" :
-         dy > 0.67 ? "bottom" :
-                     "center";
+    dx > 0.67 ? "right" :
+    dy < 0.33 ? "top" :
+    dy > 0.67 ? "bottom" :
+    "center";
 }
 
 export class LayoutManager {

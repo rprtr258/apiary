@@ -35,7 +35,7 @@ export default function(
     status: jqerror !== undefined ? "error" : "success",
     value: "",
     on: {update: (query: string) => update_request({query})},
-  });
+  }).el;
   function update_request(patch: Partial<t.JQRequest>): void {
     el_send.disabled = true;
     on.update(patch).then(() => {
@@ -46,10 +46,7 @@ export default function(
   const el_response = NEmpty({description: "Send request to see the response."});
   const el_view_response_body = ViewJSON("");
   const unmounts: (() => void)[] = [() => el_view_response_body.unmount()];
-  function update_response(response: t.JQResponse | undefined): void {
-    if (response === undefined)
-      return;
-
+  function update_response(response: t.JQResponse): void {
     if (jqerror !== undefined) {
       el_response.replaceChildren(m("div", {style: {position: "fixed", color: "var(--err)", bottom: "3em"}}, jqerror));
       return;

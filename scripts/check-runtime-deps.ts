@@ -24,8 +24,7 @@ const ignored = new Set(["electron"]);
 const transpiler = new Bun.Transpiler({loader: "ts"});
 
 function pkgName(spec: string): string {
-  return spec.startsWith("@") ?
-    spec.split("/").slice(0, 2).join("/") :
+  return spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") :
     spec.split("/")[0];
 }
 

@@ -182,8 +182,8 @@ function newFake(js: JSONSchema): JSONValue {
       Object.entries(js.properties).map(([k, v]) => {
         const itemSchema =
           v.type === "object" && v.oneOf !== undefined ?
-          v.oneOf[Math.floor(Math.random() * v.oneOf.length)] :
-          v;
+            v.oneOf[Math.floor(Math.random() * v.oneOf.length)] :
+            v;
         return [k, newFake(itemSchema)];
       }),
     );

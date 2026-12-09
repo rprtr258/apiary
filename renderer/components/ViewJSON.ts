@@ -10,8 +10,8 @@ export default function(init_value: string) {
   const state = {
     value: "",
     query: ".",
-    jqerror: undefined as  string | undefined,
   };
+  let jqerror: string | undefined = undefined;
 
   function update(value?: string) {
     if (value !== undefined) {
@@ -27,10 +27,10 @@ export default function(init_value: string) {
           editor.dispatch({
             changes: {from: 0, to: editor.state.doc.length, insert: v.value},
           });
-          state.jqerror = undefined;
+          jqerror = undefined;
           break;
         case "err":
-          state.jqerror = v.value;
+          jqerror = v.value;
           break;
         }
       });
@@ -51,24 +51,28 @@ export default function(init_value: string) {
   update(init_value);
 
   return {
-    el: m("div", {class: "h100", style: {
-      width: "100%",
-      display: "flex",
-      flexDirection: "column",
-    }},
+    el: m("div",
+      {
+        class: "h100",
+        style: {
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+        },
+      },
       // TODO: put input under editor
       NInput({
         placeholder: "JQ query",
-        status: state.jqerror !== undefined ? "error" : "success", // TODO: update
+        status: jqerror !== undefined ? "error" : "success", // TODO: update
         on: {update: (v: string) => {
           state.query = v;
           update(state.value);
         }},
-      }),
+      }).el,
       NTooltip({ // TODO: show over input
-        show: state.jqerror !== undefined,
+        show: jqerror !== undefined,
         placement: "bottom",
-      }, state.jqerror ?? ""),
+      }, jqerror ?? ""),
       el,
     ),
     update,

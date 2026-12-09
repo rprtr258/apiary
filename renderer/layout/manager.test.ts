@@ -19,8 +19,7 @@ function makeManager(): LayoutManager {
 const stacksOf = (manager: LayoutManager) => [...manager.stacks()];
 const titles = (stack: Stack): [string[], string] => [stack.children.map(c => c.title), titleOf(stack.activeComponentItem)!];
 const titleOf = (item: Option<ComponentItem>) => item.map(v => v.title as string | undefined).getOr(undefined);
-const tabTitles = (stack: Stack) =>
-  [...stack.header.children]
+const tabTitles = (stack: Stack) => [...stack.header.children]
   .filter(el => el.classList.contains("lm_tab"))
   .map(el => el.firstChild!.textContent!);
 

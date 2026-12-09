@@ -237,77 +237,78 @@ export function NTree(props: NTreeProps) {
     const isDir = v.children !== undefined;
     const draggable = v.draggable ?? true;
 
-    const button = m("span", {
-      class: `${treeButtonClass}`,
-      style: {
-        boxSizing: "border-box",
-      },
-      tabIndex: 0,
-      draggable,
-      onkeydown: (e: KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") {
+    const button = m("span",
+      {
+        class: `${treeButtonClass}`,
+        style: {
+          boxSizing: "border-box",
+        },
+        tabIndex: 0,
+        draggable,
+        onkeydown: (e: KeyboardEvent) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            (e.target as HTMLElement).click();
+          }
+        },
+        ondragstart: (e: DragEvent) => {
+          treeDrag = v;
+          // Chromium only starts a drag when data is set
+          e.dataTransfer?.setData("text/plain", v.key);
+          if (e.dataTransfer !== null)
+            e.dataTransfer.effectAllowed = "move";
+        },
+        ondragend: () => {
+          treeDrag = undefined;
+          clearDropMarker();
+        },
+        ondragover: (e: DragEvent) => {
+          if (treeDrag === undefined)
+            return;
+          if (!draggable) {
+            // Not a drop target: keep the container from treating this as a
+            // root-area drop, but allow no drop here either
+            e.stopPropagation();
+            return;
+          }
           e.preventDefault();
-          (e.target as HTMLElement).click();
-        }
-      },
-      ondragstart: (e: DragEvent) => {
-        treeDrag = v;
-        // Chromium only starts a drag when data is set
-        e.dataTransfer?.setData("text/plain", v.key);
-        if (e.dataTransfer !== null)
-          e.dataTransfer.effectAllowed = "move";
-      },
-      ondragend: () => {
-        treeDrag = undefined;
-        clearDropMarker();
-      },
-      ondragover: (e: DragEvent) => {
-        if (treeDrag === undefined)
-          return;
-        if (!draggable) {
-          // Not a drop target: keep the container from treating this as a
-          // root-area drop, but allow no drop here either
           e.stopPropagation();
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const {pos, inside} = rowDropPosition(isDir, e, rect);
-        const boundary = boundaryDrop(pos, v, row);
-        if (boundary !== undefined) {
-          setDropMarker(boundary.el, boundary.pos, boundary.node, boundary.indent);
-          return;
-        }
-        // indent = the rendered level the item lands at (one deeper when
-        // dropping inside a dir; unused there, the row itself is highlighted)
-        setDropMarker(e.currentTarget as HTMLElement, pos, v, inside ? row.level + 1 : row.level);
+          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          const {pos, inside} = rowDropPosition(isDir, e, rect);
+          const boundary = boundaryDrop(pos, v, row);
+          if (boundary !== undefined) {
+            setDropMarker(boundary.el, boundary.pos, boundary.node, boundary.indent);
+            return;
+          }
+          // indent = the rendered level the item lands at (one deeper when
+          // dropping inside a dir; unused there, the row itself is highlighted)
+          setDropMarker(e.currentTarget as HTMLElement, pos, v, inside ? row.level + 1 : row.level);
+        },
+        ondragleave: (e: DragEvent) => {
+          if (dropMarker?.el !== e.currentTarget)
+            return;
+          // Moving between the row's own children fires leave as well; only
+          // leaving the row entirely clears the marker
+          if (e.relatedTarget instanceof Node && (e.currentTarget as HTMLElement).contains(e.relatedTarget))
+            return;
+          clearDropMarker();
+        },
+        onclick: (e: Event) => {
+          e.stopPropagation();
+          if (isDir) {
+            const newKeys = isExpanded
+              ? props.defaultExpandedKeys.filter(k => k !== v.key)
+              : [...props.defaultExpandedKeys, v.key];
+            props.on["update:expanded-keys"](newKeys);
+          } else {
+            props.on.click(v);
+          }
+        },
+        oncontextmenu: props.on.context_menu !== undefined ? (e: MouseEvent) => {
+          e.preventDefault();
+          props.on.context_menu!(v, e);
+        } : undefined,
       },
-      ondragleave: (e: DragEvent) => {
-        if (dropMarker?.el !== e.currentTarget)
-          return;
-        // Moving between the row's own children fires leave as well; only
-        // leaving the row entirely clears the marker
-        if (e.relatedTarget instanceof Node && (e.currentTarget as HTMLElement).contains(e.relatedTarget))
-          return;
-        clearDropMarker();
-      },
-      onclick: (e: Event) => {
-        e.stopPropagation();
-        if (isDir) {
-          const newKeys = isExpanded
-            ? props.defaultExpandedKeys.filter(k => k !== v.key)
-            : [...props.defaultExpandedKeys, v.key];
-          props.on["update:expanded-keys"](newKeys);
-        } else {
-          props.on.click(v);
-        }
-      },
-      oncontextmenu: props.on.context_menu !== undefined ? (e: MouseEvent) => {
-        e.preventDefault();
-        props.on.context_menu!(v, e);
-      } : undefined,
-    },
       m("div", {style: {width: `${level * 1.5}em`, minWidth: "0", flexShrink: "1"}}, " "),
       m("span", {class: treeButtonHoverClass, style: {display: "flex", flex: "1", minWidth: "0", height: "100%"}},
         isDir ? NIcon({

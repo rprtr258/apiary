@@ -6,9 +6,14 @@ import {ok} from "@/result.ts";
 function col(name: string, type: t.ColumnType, nullable = false): t.ColumnInfo {
   return {
     name,
-    typename: type === t.ColumnType.NUMBER ? "int4" :
-      type === t.ColumnType.BOOLEAN ? "bool" :
-      "text",
+    typename: {
+      [t.ColumnType.NUMBER]: "int4",
+      [t.ColumnType.BOOLEAN]: "bool",
+      [t.ColumnType.JSON]: "text",
+      [t.ColumnType.STRING]: "text",
+      [t.ColumnType.UNKNOWN]: "text",
+      [t.ColumnType.TIME]: "text",
+    }[type],
     type,
     nullable,
     defaultValue: `""`,

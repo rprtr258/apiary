@@ -7,7 +7,7 @@ describe("NInput", () => {
       placeholder: "Enter text",
       value: "test value",
       style: {width: "100%", padding: "0.5em"},
-    });
+    }).el;
 
     expect(input.tagName).toBe("INPUT");
     expect(input.getAttribute("placeholder")).toBe("Enter text");
@@ -21,7 +21,7 @@ describe("NInput", () => {
     const input = NInput({
       on: {update: updateMock},
       value: "initial",
-    });
+    }).el;
 
     input.value = "new value";
     input.dispatchEvent(new Event("input", {bubbles: true}));
@@ -31,7 +31,7 @@ describe("NInput", () => {
   });
 
   test("handles missing optional props", () => {
-    const input = NInput({});
+    const input = NInput({}).el;
     expect(input.tagName).toBe("INPUT");
     expect(input.placeholder).toBe("");
     expect(input.value).toBe("");
@@ -40,8 +40,8 @@ describe("NInput", () => {
 
 describe("NInputGroup", () => {
   test("creates div with children", () => {
-    const input1 = NInput({placeholder: "Input 1"});
-    const input2 = NInput({placeholder: "Input 2"});
+    const input1 = NInput({placeholder: "Input 1"}).el;
+    const input2 = NInput({placeholder: "Input 2"}).el;
 
     const group = NInputGroup(
       {style: {display: "flex", gap: "10px"}},

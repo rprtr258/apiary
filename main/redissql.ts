@@ -43,45 +43,45 @@ export function parseRedisDsn(dsn: string): {url: string, db: number} {
 export function commandFor(op: string, args: unknown[]): string[] {
   const key = args[0] as string;
   switch (op) {
-    case "scanType": {
-      const [cursor, pattern, count, keyType] = args as [number, string, number, string];
-      // count <= 0 means "no hint": redis requires COUNT >= 1 and rejects
-      // COUNT 0 with a syntax error, so the clause is omitted entirely.
-      const argv = count > 0
-        ? ["SCAN", String(cursor), "MATCH", pattern, "COUNT", String(count)]
-        : ["SCAN", String(cursor), "MATCH", pattern];
-      if (keyType === "") {
-        return argv;
-      }
-      return [...argv, "TYPE", keyType];
+  case "scanType": {
+    const [cursor, pattern, count, keyType] = args as [number, string, number, string];
+    // count <= 0 means "no hint": redis requires COUNT >= 1 and rejects
+    // COUNT 0 with a syntax error, so the clause is omitted entirely.
+    const argv = count > 0
+      ? ["SCAN", String(cursor), "MATCH", pattern, "COUNT", String(count)]
+      : ["SCAN", String(cursor), "MATCH", pattern];
+    if (keyType === "") {
+      return argv;
     }
-    case "type":
-      return ["TYPE", key];
-    case "keyLen": {
-      // The engine only sends types from its rkeyTypes table; the throw is
-      // the loud-failure guard against drift with that table.
-      const typ = args[1] as string;
-      const command = {string: "STRLEN", list: "LLEN", set: "SCARD", zset: "ZCARD", hash: "HLEN", stream: "XLEN", vectorset: "VCARD"}[typ];
-      if (command === undefined) {
-        throw new Error(`keyLen: no cardinality command for type ${typ}`);
-      }
-      return [command, key];
+    return [...argv, "TYPE", keyType];
+  }
+  case "type":
+    return ["TYPE", key];
+  case "keyLen": {
+    // The engine only sends types from its rkeyTypes table; the throw is
+    // the loud-failure guard against drift with that table.
+    const typ = args[1] as string;
+    const command = {string: "STRLEN", list: "LLEN", set: "SCARD", zset: "ZCARD", hash: "HLEN", stream: "XLEN", vectorset: "VCARD"}[typ];
+    if (command === undefined) {
+      throw new Error(`keyLen: no cardinality command for type ${typ}`);
     }
-    case "expireTime":
-      // PTTL instead of EXPIRETIME (added in Redis 7.4); PTTL works since 2.6.
-      return ["PTTL", key];
-    case "mGet":
-      return ["MGET", ...(args[0] as string[])];
-    case "lRange":
-      return ["LRANGE", key, String(args[1]), String(args[2])];
-    case "sMembers":
-      return ["SMEMBERS", key];
-    case "hGetAll":
-      return ["HGETALL", key];
-    case "zRangeWithScores":
-      return ["ZRANGE", key, String(args[1]), String(args[2]), "WITHSCORES"];
-    default:
-      throw new Error(`unknown redis op: ${op}`);
+    return [command, key];
+  }
+  case "expireTime":
+    // PTTL instead of EXPIRETIME (added in Redis 7.4); PTTL works since 2.6.
+    return ["PTTL", key];
+  case "mGet":
+    return ["MGET", ...(args[0] as string[])];
+  case "lRange":
+    return ["LRANGE", key, String(args[1]), String(args[2])];
+  case "sMembers":
+    return ["SMEMBERS", key];
+  case "hGetAll":
+    return ["HGETALL", key];
+  case "zRangeWithScores":
+    return ["ZRANGE", key, String(args[1]), String(args[2]), "WITHSCORES"];
+  default:
+    throw new Error(`unknown redis op: ${op}`);
   }
 }
 
@@ -126,23 +126,23 @@ function zRangeReply(reply: unknown): {member: string, score: number | string}[]
 
 export function normalizeReply(op: string, reply: unknown): unknown {
   switch (op) {
-    case "scanType": {
-      const [cursor, keys] = reply as [number | string, string[]];
-      return {keys, cursor: Number(cursor)};
-    }
-    case "expireTime": {
-      // PTTL: ms until expiry, -1 no expire, -2 missing key; the wasm engine
-      // wants ms with -1 meaning "no expire", so missing keys map to -1 too
-      // (rkey must not emit a pre-epoch timestamp for them).
-      const ms = Number(reply);
-      return ms < 0 ? -1 : ms;
-    }
-    case "hGetAll":
-      return hGetAllReply(reply);
-    case "zRangeWithScores":
-      return zRangeReply(reply);
-    default:
-      return reply;
+  case "scanType": {
+    const [cursor, keys] = reply as [number | string, string[]];
+    return {keys, cursor: Number(cursor)};
+  }
+  case "expireTime": {
+    // PTTL: ms until expiry, -1 no expire, -2 missing key; the wasm engine
+    // wants ms with -1 meaning "no expire", so missing keys map to -1 too
+    // (rkey must not emit a pre-epoch timestamp for them).
+    const ms = Number(reply);
+    return ms < 0 ? -1 : ms;
+  }
+  case "hGetAll":
+    return hGetAllReply(reply);
+  case "zRangeWithScores":
+    return zRangeReply(reply);
+  default:
+    return reply;
   }
 }
 
