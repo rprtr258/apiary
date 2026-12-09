@@ -190,10 +190,11 @@ export default function ToolViewer(
     onclick: () => {infoModal.display = true;},
   }, NIcon({component: QuestionCircleOutlined}));
 
-  const header = NInputGroup({style: {
-    display: "grid",
-    gridTemplateColumns: "1fr 10fr 1fr",
-  }},
+  const header = NInputGroup(
+    {style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 10fr 1fr",
+    }},
     infoButton,
     m("h3", {style: {margin: "0", minWidth: "0"}}, item.name),
     sendButton.el,

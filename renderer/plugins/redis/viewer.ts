@@ -38,7 +38,7 @@ export default function(
     placeholder: "DSN: redis[s]://[[username][:password]@][host][:port][/db-number]",
     value: "",
     on: {update: (dsn: string) => update_request({dsn})},
-  });
+  }).el;
   const el_view_response_body = ViewJSON("");
   const unmounts: (() => void)[] = [() => el_view_response_body.unmount()];
   function update_request(patch: Partial<t.RedisRequest>): void {

@@ -47,23 +47,24 @@ export function NSelect<T>(props: {
     disabled: (disabled ?? false) || value === undefined ? true : undefined,
   }, label));
   let el_opts = renderOptions(props.options);
-  const el = m("select", {
-    class: inputBase,
-    style: props.style,
-    // m() maps props to attributes, and in HTML presence of "disabled" disables
-    // regardless of value - so a false must become undefined (attribute omitted).
-    disabled: props.disabled === true ? true : undefined,
-    onchange: (e: Event) => {
-      const i = parseInt((e.target! as HTMLSelectElement).value);
-      el_opts[i].selected = true;
-      const value = props.options[i]?.value;
-      if (value === undefined) {
-        return; // header (no value) or placeholder: no selection
-      }
-      current = value;
-      props.on.update(value);
+  const el = m("select",
+    {
+      class: inputBase,
+      style: props.style,
+      // m() maps props to attributes, and in HTML presence of "disabled" disables
+      // regardless of value - so a false must become undefined (attribute omitted).
+      disabled: props.disabled === true ? true : undefined,
+      onchange: (e: Event) => {
+        const i = parseInt((e.target! as HTMLSelectElement).value);
+        el_opts[i].selected = true;
+        const value = props.options[i]?.value;
+        if (value === undefined) {
+          return; // header (no value) or placeholder: no selection
+        }
+        current = value;
+        props.on.update(value);
+      },
     },
-  },
     el_placeholder,
     ...el_opts,
   );
@@ -282,29 +283,29 @@ export function NSelectInput(props: {
       }
     },
     onkeydown: (e: KeyboardEvent) => {switch (e.key) {
-      case "ArrowDown": case "ArrowUp": {
+    case "ArrowDown": case "ArrowUp": {
+      e.preventDefault();
+      if (!isOpen) {
+        refresh(el_input.value);
+        open();
+        return;
+      }
+      moveHighlight(e.key === "ArrowDown" ? 1 : -1);
+      render();
+      return;
+    }
+    case "Enter": {
+      if (isOpen && highlighted >= 0 && !items[highlighted].disabled) {
         e.preventDefault();
-        if (!isOpen) {
-          refresh(el_input.value);
-          open();
-          return;
-        }
-        moveHighlight(e.key === "ArrowDown" ? 1 : -1);
-        render();
-        return;
-      }
-      case "Enter": {
-        if (isOpen && highlighted >= 0 && !items[highlighted].disabled) {
-          e.preventDefault();
-          select(items[highlighted].label);
-          close();
-        }
-        return;
-      }
-      case "Escape": {
+        select(items[highlighted].label);
         close();
-        return;
       }
+      return;
+    }
+    case "Escape": {
+      close();
+      return;
+    }
     }},
     onblur: close,
   });

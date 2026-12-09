@@ -63,7 +63,8 @@ export default function(props: {
         loading = false;
         update();
       }
-  }}, el_clock, children);
+    },
+  }, el_clock, children);
   function update() {
     setClass(el, loading, btnStyles.loading);
     setClass(el, !loading && disabled, btnStyles.disabled);

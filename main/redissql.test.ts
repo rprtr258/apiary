@@ -106,12 +106,12 @@ const fakeClient = {
   on: (_event: string, _listener: () => void) => {}, // error listener: pool eviction, no-op here
   sendCommand: async (args: string[]): Promise<unknown> => {
     switch (args[0]) {
-      case "SCAN":
-        return ["0", Object.keys(strings)];
-      case "MGET":
-        return args.slice(1).map((key) => strings[key] ?? null);
-      default:
-        throw new Error(`unexpected command: ${args[0]}`);
+    case "SCAN":
+      return ["0", Object.keys(strings)];
+    case "MGET":
+      return args.slice(1).map((key) => strings[key] ?? null);
+    default:
+      throw new Error(`unexpected command: ${args[0]}`);
     }
   },
 };

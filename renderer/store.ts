@@ -314,8 +314,7 @@ export const store = ((): Store => {
     openViewer<S extends ViewerState>(titlePart: string, componentType: string, state: S): void {
       if (findExistingTab<S>(componentType, t => t.sourceID === state.sourceID && t.itemKey === state.itemKey) !== undefined)
         return;
-      const sourceName = state.sourceID in this.requests ?
-        t.pathToName(this.requests[state.sourceID].path) :
+      const sourceName = state.sourceID in this.requests ? t.pathToName(this.requests[state.sourceID].path) :
         state.sourceID;
       layout.instance?.addItem(`${sourceName}/${titlePart}`, componentType, state);
     },
@@ -404,13 +403,12 @@ export const store = ((): Store => {
   };
 })();
 
-export async function send(id: t.RequestID): Promise<t.HistoryEntry | undefined> {
+export async function send(id: t.RequestID): Promise<t.HistoryEntry> {
   const request = store.loadedRequests[id];
   recordLastConnection(request.kind, request);
   const res = await api.requestPerform(id);
   if (res.kind === "err") {
-    notification("error", "Could not perform request", {id, error: res.value});
-    return undefined;
+    throw new Error(res.value);
   }
 
   return res.value;

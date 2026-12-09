@@ -8,11 +8,7 @@ let draftResult: "ok" | "err" = "ok";
 let previews: Record<string, requestPreview> = {};
 let drafts: Record<string, number> = {};
 
-const createDraft = mock((_kind: Kind, _data?: unknown) =>
-  draftResult === "ok" ?
-    Promise.resolve(ok(nextDraftID)) :
-    Promise.resolve(err("boom")),
-);
+const createDraft = mock((_kind: Kind, _data?: unknown) => Promise.resolve(draftResult === "ok" ? ok(nextDraftID) : err("boom")));
 const requestDelete = mock((id: string) => {
   // Simulate the backend: Delete drops the record and its drafts entry
   previews = Object.fromEntries(Object.entries(previews).filter(([key]) => key !== id));

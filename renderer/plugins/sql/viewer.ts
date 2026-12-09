@@ -111,8 +111,8 @@ export default function(
     const res = await api.requestExplainSQL(current.id);
     if (current !== fetched) // request switched while fetching
       return;
-    plan_state = res.kind === "ok" ?
-      {kind: "plan", plan: res.value} :
+    plan_state =
+      res.kind === "ok" ? {kind: "plan", plan: res.value} :
       {kind: "error", message: res.value};
     render_plan();
   }
@@ -185,12 +185,11 @@ export default function(
         });
       };
 
-      const el_input_group = NInputGroup({
-        style: {
+      const el_input_group = NInputGroup(
+        {style: {
           display: "grid",
           gridTemplateColumns: "1fr 10fr 1fr",
-        },
-      },
+        }},
         db_select.el,
         dsn_select.el,
         el_run.el,

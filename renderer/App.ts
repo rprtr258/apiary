@@ -40,15 +40,15 @@ function rename() {
   const fromID = renameID.value;
   const newName = renameValue.value;
   switch (true) {
-    case fromID === undefined && newName === undefined:
-      notification("error", "Invalid request", {content: "No request to rename"});
-      return;
-    case newName === undefined:
-      notification("error", "Invalid request", {content: "No new name"});
-      return;
-    case fromID === undefined:
-      notification("error", "Invalid request", {content: `No request to rename to ${newName}`});
-      return;
+  case fromID === undefined && newName === undefined:
+    notification("error", "Invalid request", {content: "No request to rename"});
+    return;
+  case newName === undefined:
+    notification("error", "Invalid request", {content: "No new name"});
+    return;
+  case fromID === undefined:
+    notification("error", "Invalid request", {content: `No request to rename to ${newName}`});
+    return;
   }
 
   store.rename(fromID, newName);
@@ -333,8 +333,9 @@ const panelkaFactory = (
   // Send wrapper shared by the frame's Perform button, Ctrl+Enter and the
   // command palette "Run" item: performs and renders the result.
   const onSend = (): Promise<void> => send(id).then(he => {
-    if (he !== undefined)
-      frame.push_history_entry?.(he);
+    frame.push_history_entry?.(he);
+  }).catch((e: Error) => {
+    notification("error", "Could not perform request", {id, error: e});
   });
   const tab_cleanups: (() => void)[] = [];
   // Layout fires "tab" right after the factory returns, before any "show"/"destroy"
@@ -462,15 +463,15 @@ function preApp(root: HTMLElement, store: Store) {
 
   const el_layout = m("div", {id: "layoutContainer", style: {height: "100%", width: "100%"}});
 
-  const el_main = m("div", {
-    style: {
+  const el_main = m("div",
+    {style: {
       color: "var(--ink)",
       backgroundColor: "var(--bg)",
       overflow: "hidden", // TODO: fix hiding layout element
-    }}, [
-      el_empty_state,
-      el_layout,
-    ]);
+    }},
+    el_empty_state,
+    el_layout,
+  );
   const split = NSplit(sidebar, el_main, {direction: "horizontal", sizes: ["300px", "1fr"], snap: 100});
   const app_container = split.element;
 
@@ -514,7 +515,7 @@ function preApp(root: HTMLElement, store: Store) {
       },
     },
     style: {width: "100%", boxSizing: "border-box", padding: "0.5em"},
-  });
+  }).el;
   const modalCreate = NModal({
     title: "Create request",
     text: {positive: "Create", negative: "Cancel"},
@@ -530,7 +531,7 @@ function preApp(root: HTMLElement, store: Store) {
   const inputRename = NInput({
     on: {update: (value: string) => {renameValue.value = value;}},
     style: {width: "100%", boxSizing: "border-box", padding: "0.5em"},
-  });
+  }).el;
   const modalRename = NModal({
     title: "Rename request",
     text: {positive: "Rename", negative: "Cancel"},
@@ -697,9 +698,13 @@ function preApp(root: HTMLElement, store: Store) {
 
   document.addEventListener("keydown", handleKeyDown);
 
-  root.append(m("div", {class: "h100", style: {
-    width: "100%",
-  }},
+  root.append(m("div",
+    {
+      class: "h100",
+      style: {
+        width: "100%",
+      },
+    },
     modalCreate.element,
     modalRename.element,
     mainCommandPalette.el,

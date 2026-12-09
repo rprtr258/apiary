@@ -79,9 +79,8 @@ function render(s: Option<t.Settings>, el: HTMLElement): void {
   const {httpTimeoutSec} = s.value;
   // settings.json is hand-editable, so the stored timeout may be off-preset;
   // surface it as its own option instead of failing NSelect.set
-  const options = timeoutOptions.some(o => o.value === httpTimeoutSec) ?
-    timeoutOptions :
-    [...timeoutOptions, {label: `${httpTimeoutSec} seconds`, value: httpTimeoutSec}];
+  const options = timeoutOptions.some(o => o.value === httpTimeoutSec) ? timeoutOptions :
+      [...timeoutOptions, {label: `${httpTimeoutSec} seconds`, value: httpTimeoutSec}];
   const timeoutSelect = NSelect<number>({
     options,
     on: {update: value => void updateSettings({httpTimeoutSec: value})},

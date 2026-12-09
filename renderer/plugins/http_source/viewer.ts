@@ -36,24 +36,24 @@ function AuthFields(auth: t.AuthConfig, onUpdate: (patch: Partial<t.AuthConfig>)
   switch (auth.type) {
   case "basic":
     fields.push(
-      m("label", {}, "Username"), NInput({value: auth.username, on: {update: (v: string) => onUpdate({username: v})}}),
-      m("label", {}, "Password"), NInput({value: auth.password, on: {update: (v: string) => onUpdate({password: v})}}),
+      m("label", {}, "Username"), NInput({value: auth.username, on: {update: (v: string) => onUpdate({username: v})}}).el,
+      m("label", {}, "Password"), NInput({value: auth.password, on: {update: (v: string) => onUpdate({password: v})}}).el,
     );
     break;
   case "bearer":
     fields.push(
-      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}),
+      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}).el,
     );
     break;
   case "apikey":
     fields.push(
-      m("label", {}, "Key Name"), NInput({value: auth.key, on: {update: (v: string) => onUpdate({key: v})}}),
-      m("label", {}, "Key Value"), NInput({value: auth.value, on: {update: (v: string) => onUpdate({value: v})}}),
+      m("label", {}, "Key Name"), NInput({value: auth.key, on: {update: (v: string) => onUpdate({key: v})}}).el,
+      m("label", {}, "Key Value"), NInput({value: auth.value, on: {update: (v: string) => onUpdate({value: v})}}).el,
     );
     break;
   case "oauth":
     fields.push(
-      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}), // placeholder // TODO: implement
+      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}).el, // placeholder // TODO: implement
     );
     break;
   }
@@ -102,7 +102,7 @@ export default function(
         placeholder: "https://api.example.com",
         value: request.serverUrl,
         on: {update: (newValue: string) => update_request({serverUrl: newValue})},
-      });
+      }).el;
 
       const specInput = m("div", {style: {display: "flex", width: "100%"}});
 
@@ -165,7 +165,7 @@ export default function(
             value: request.specData,
             on: {update: (newValue: string) => update_request({specData: newValue})},
             style: {width: "100%"},
-          });
+          }).el;
           specInput.appendChild(urlInput);
           break;
         }
@@ -177,11 +177,11 @@ export default function(
       const specSourceSelect = NSelect<t.HTTPSourceSpecSource>({
         label: request.specSource,
         options: specSourceOptions,
-          on: {update: specSource => {
-            update_request({specSource});
-            request.specSource = specSource;
-            updateSpecInputUI();
-          }},
+        on: {update: specSource => {
+          update_request({specSource});
+          request.specSource = specSource;
+          updateSpecInputUI();
+        }},
       });
 
       const authFieldsContainer = m("div");
