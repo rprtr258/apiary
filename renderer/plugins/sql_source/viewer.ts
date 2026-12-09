@@ -43,10 +43,11 @@ export default sourceViewer<Request>(({el, request, requestID, update, unmounts}
         .map(db => ({label: t.Database[db], value: db})),
       on: {update: (database: string) => update_request({database: database as t.Database})},
     }).el,
-    m("div", {style: {
-      display: "flex",
-      width: "100%",
-    }},
+    m("div",
+      {style: {
+        display: "flex",
+        width: "100%",
+      }},
       NInput({
         style: {
           flexGrow: "1",
@@ -54,7 +55,7 @@ export default sourceViewer<Request>(({el, request, requestID, update, unmounts}
         placeholder: "DSN",
         value: request.dsn,
         on: {update: (newValue: string) => update_request({dsn: newValue})},
-      }),
+      }).el,
       // TODO: file picker for sqlite
       // m("button", {
       //   style: {

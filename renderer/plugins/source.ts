@@ -39,9 +39,7 @@ function materializeNode(id: t.RequestID, kind: string, path: string[], item: It
   const children = item.children();
   return {
     ...option,
-    children: children.length === 0 ?
-      [placeholderOption(id, kind, path, item)] :
-      nestItems(id, kind, path, children, expanded),
+    children: children.length === 0 ? [placeholderOption(id, kind, path, item)] : nestItems(id, kind, path, children, expanded),
   };
 }
 

@@ -36,6 +36,7 @@ type NInputProps = {
   disabled?: boolean,
   autofocus?: boolean,
 };
+
 export function NInput(props: NInputProps) {
   const el = m("input", {
     class: inputBase,
@@ -48,16 +49,20 @@ export function NInput(props: NInputProps) {
     disabled: props.disabled,
   });
 
-  el.addEventListener("focus", () => {
-    setClass(el, props.status === "error", inputStyles.error);
-    setClass(el, props.status === "success", inputStyles.success);
-  });
+  function setStatus(status: "success" | "error" | undefined): void {
+    setClass(el, status === "error", inputStyles.error);
+    setClass(el, status === "success", inputStyles.success);
+  }
+  setStatus(props.status);
 
   if (props.autofocus ?? false) {
     queueMicrotask(() => el.focus());
   }
 
-  return el;
+  return {
+    el,
+    setStatus,
+  };
 }
 
 export function NInputGroup(props: {style: Partial<CSSStyleDeclaration>}, ...children: DOMNode[]) {

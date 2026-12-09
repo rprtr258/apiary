@@ -64,6 +64,11 @@ export default defineConfig([
       "@rprtr258/comment-hygiene": "error",
       "@rprtr258/no-import-cycles": ["error"],
       "@typescript-eslint/array-type": "error",
+      "@stylistic/indent": ["error", 2, {
+        SwitchCase: 0,
+        flatTernaryExpressions: true,
+        offsetTernaryExpressions: true,
+      }],
       "@stylistic/semi": ["error", "always"],
       "@stylistic/member-delimiter-style": ["error", {
         "multiline": {delimiter: "comma", requireLast: true},

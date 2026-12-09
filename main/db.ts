@@ -58,16 +58,16 @@ export function extractSubKind(
 ): string {
   const entry = j.requests[id];
   switch (entry.Kind) {
-    case t.Kind.HTTP:
-      return entry.Data.method;
-    case t.Kind.SQL:
-      return entry.Data.database;
-    case t.Kind.SQLSource:
-      return entry.Data.database;
-    case t.Kind.MCP:
-      return entry.Data.transport;
-    default:
-      return "";
+  case t.Kind.HTTP:
+    return entry.Data.method;
+  case t.Kind.SQL:
+    return entry.Data.database;
+  case t.Kind.SQLSource:
+    return entry.Data.database;
+  case t.Kind.MCP:
+    return entry.Data.transport;
+  default:
+    return "";
   }
 }
 

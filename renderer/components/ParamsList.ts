@@ -31,7 +31,7 @@ export default function(props: {
         blur: () => unfocus_kv(id),
       },
       style: {gridColumn: "1/2"},
-    }),
+    }).el,
     NInput({
       placeholder: "Value",
       value: kv.value,
@@ -40,18 +40,19 @@ export default function(props: {
         blur: () => unfocus_kv(id),
       },
       style: {gridColumn: "2/3"},
-    }),
-    m("button", {
-      style: {
-        gridColumn: "3/4",
-        padding: "4px 8px",
-        border: "none",
-        backgroundColor: "color-mix(in srgb, var(--err) 25%, transparent)",
-        borderRadius: "4px",
-        cursor: "pointer",
+    }).el,
+    m("button",
+      {
+        style: {
+          gridColumn: "3/4",
+          padding: "4px 8px",
+          border: "none",
+          backgroundColor: "color-mix(in srgb, var(--err) 25%, transparent)",
+          borderRadius: "4px",
+          cursor: "pointer",
+        },
+        onclick: () => delete_kv(id),
       },
-      onclick: () => delete_kv(id),
-    },
       NIcon({
         component: DeleteOutline,
         color: "var(--err)",
@@ -91,12 +92,12 @@ export default function(props: {
       placeholder: "New Header",
       value: "",
       on: {update: v => add_kv(v, "")},
-    }),
+    }).el,
     NInput({
       placeholder: "New Value",
       value: "",
       on: {update: v => add_kv("", v)},
-    }),
+    }).el,
   ];
 
   const update_kv = (id: ID, field: "key" | "value", new_value: string) => {

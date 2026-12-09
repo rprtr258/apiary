@@ -138,22 +138,31 @@ type ItemProps = {
 type ItemComponent = ReturnType<typeof Item>;
 
 function Item({item, on}: ItemProps) {
-  const el = m("div", {
-    class: styles.item,
-    tabIndex: 0,
-    onclick: on.select,
-  },
-    m("div", {class: styles.itemContent},
-      item.prefix !== undefined ? item.prefix : item.group !== undefined ? item.group+":" : null,
-      m("div", {class: styles.itemLabel}, item.label),
-      (item.shortcut ?? []).length > 0 ?
-        m("div", {class: styles.itemShortcut},
+  const prefix =
+    item.prefix !== undefined ? item.prefix :
+    item.group !== undefined ? item.group+":" :
+    null;
+  const shortcut =
+    (item.shortcut ?? []).length > 0 ?
+        m("div",
+          {class: styles.itemShortcut},
           item.shortcut!.flatMap((key, i) => [
             i > 0 ?  m("span", {class: styles.shortcutSeparator}, "+") : null,
             m("kbd", {class: styles.shortcutKey}, key),
           ]),
-        ) : null,
-      ),
+        ) : null;
+  const el = m("div",
+    {
+      class: styles.item,
+      tabIndex: 0,
+      onclick: on.select,
+    },
+    m("div",
+      {class: styles.itemContent},
+      prefix,
+      m("div", {class: styles.itemLabel}, item.label),
+      shortcut,
+    ),
   );
   return {
     el,
@@ -233,10 +242,11 @@ export function CommandPalette(props: Props) {
     },
   });
   const listContainer = m("div", {class: styles.body});
-  const modalContent = m("div", {
-    class: styles.modal,
-    onkeydown: handleKeyDown,
-  },
+  const modalContent = m("div",
+    {
+      class: styles.modal,
+      onkeydown: handleKeyDown,
+    },
     m("div", {class: styles.header}, input),
     elEmpty,
     listContainer,
@@ -282,29 +292,29 @@ export function CommandPalette(props: Props) {
 
   function handleKeyDown(e: KeyboardEvent): void {
     switch (e.key) {
-      case "Escape":
-        e.preventDefault();
-        props.on.close();
-        break;
-      case "ArrowDown":
-        e.preventDefault();
-        if (filteredIndexes.length > 0) {
-          selectedIndex = (selectedIndex + 1) % filteredIndexes.length;
-          updateSelection();
-        }
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        if (filteredIndexes.length > 0) {
-          selectedIndex = (selectedIndex - 1 + filteredIndexes.length) % filteredIndexes.length;
-          updateSelection();
-        }
-        break;
-      case "Enter":
-        e.preventDefault();
-        if (filteredIndexes.length > 0)
-          selectItem(items[filteredIndexes[selectedIndex]]);
-        break;
+    case "Escape":
+      e.preventDefault();
+      props.on.close();
+      break;
+    case "ArrowDown":
+      e.preventDefault();
+      if (filteredIndexes.length > 0) {
+        selectedIndex = (selectedIndex + 1) % filteredIndexes.length;
+        updateSelection();
+      }
+      break;
+    case "ArrowUp":
+      e.preventDefault();
+      if (filteredIndexes.length > 0) {
+        selectedIndex = (selectedIndex - 1 + filteredIndexes.length) % filteredIndexes.length;
+        updateSelection();
+      }
+      break;
+    case "Enter":
+      e.preventDefault();
+      if (filteredIndexes.length > 0)
+        selectItem(items[filteredIndexes[selectedIndex]]);
+      break;
     }
   }
 

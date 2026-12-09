@@ -1,7 +1,7 @@
 import {EditorState} from "@codemirror/state";
 import {EditorView} from "@codemirror/view";
 import {json} from "@codemirror/lang-json";
-import {m, transform} from "../lib/utils.ts";
+import {m, signal, transform} from "../lib/utils.ts";
 import {NInput} from "./input.ts";
 import {NTooltip} from "./dataview.ts";
 import {defaultExtensions} from "./editor.ts";
@@ -10,8 +10,8 @@ export default function(init_value: string) {
   const state = {
     value: "",
     query: ".",
-    jqerror: undefined as  string | undefined,
   };
+  const jqerror = signal<string | undefined>(undefined);
 
   function update(value?: string) {
     if (value !== undefined) {
@@ -27,10 +27,10 @@ export default function(init_value: string) {
           editor.dispatch({
             changes: {from: 0, to: editor.state.doc.length, insert: v.value},
           });
-          state.jqerror = undefined;
+          jqerror.value = undefined;
           break;
         case "err":
-          state.jqerror = v.value;
+          jqerror.value = v.value;
           break;
         }
       });
@@ -50,27 +50,29 @@ export default function(init_value: string) {
   });
   update(init_value);
 
-  return {
-    el: m("div", {class: "h100", style: {
-      width: "100%",
-      display: "flex",
-      flexDirection: "column",
+  // TODO: put input under editor
+  const el_input = NInput({
+    placeholder: "JQ query",
+    status: jqerror.value !== undefined ? "error" : "success", // TODO: update
+    on: {update: (v: string) => {
+      state.query = v;
+      update(state.value);
     }},
-      // TODO: put input under editor
-      NInput({
-        placeholder: "JQ query",
-        status: state.jqerror !== undefined ? "error" : "success", // TODO: update
-        on: {update: (v: string) => {
-          state.query = v;
-          update(state.value);
-        }},
-      }),
-      NTooltip({ // TODO: show over input
-        show: state.jqerror !== undefined,
-        placement: "bottom",
-      }, state.jqerror ?? ""),
-      el,
-    ),
+  }).el;
+  const el_tooltip = NTooltip({ // TODO: show over input
+    show: jqerror.value !== undefined,
+    placement: "bottom",
+  }, jqerror.value ?? "");
+
+  return {
+    el: m("div", {
+      class: "h100",
+      style: {
+        width: "100%",
+        display: "flex",
+        flexDirection: "column",
+      },
+    }, el_input, el_tooltip, el),
     update,
     unmount() {
       editor.destroy();

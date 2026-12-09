@@ -102,14 +102,15 @@ export default requestViewer(({el, show_request, update, unmounts}) => {
       });
       unmounts.push(() => editor.destroy());
 
-      const right_div = m("div", {
-        class: "h100",
-        style: {
-          display: "flex",
-          flexDirection: "column",
-          minHeight: "0",
+      const right_div = m("div",
+        {
+          class: "h100",
+          style: {
+            display: "flex",
+            flexDirection: "column",
+            minHeight: "0",
+          },
         },
-      },
         el_error,
         el_response,
       );

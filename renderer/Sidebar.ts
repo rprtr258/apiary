@@ -51,13 +51,14 @@ export const sidebar = function() {
     onclick: () => store.openSettings(),
   }, NIcon({component: SettingOutlined, size: 14}));
 
-  const el = m("aside", {style: {
-    color: "var(--ink)",
-    backgroundColor: "var(--bg2)",
-    display: "flex",
-    flexDirection: "column",
-    height: "100vh",
-  }},
+  const el = m("aside",
+    {style: {
+      color: "var(--ink)",
+      backgroundColor: "var(--bg2)",
+      display: "flex",
+      flexDirection: "column",
+      height: "100vh",
+    }},
     NTabs({
       style: {minHeight: "0"},
       tabs: [
@@ -69,10 +70,11 @@ export const sidebar = function() {
             flexDirection: "column",
           },
           elem: [
-            m("div", {style: {
-              display: "flex",
-              flexShrink: "0",
-            }},
+            m("div",
+              {style: {
+                display: "flex",
+                flexShrink: "0",
+              }},
               new_select.el,
               settings_button,
             ),

@@ -9,17 +9,14 @@ mock.module("jq-wasm", () => ({
   }),
 }));
 
-function makeRequest(overrides?: Partial<JQRequest>): JQRequest {
-  return {
-    json: `{"a": 1, "b": 2}`,
-    query: ".a",
-    ...overrides,
-  };
-}
+const request: JQRequest = {
+  json: `{"a": 1, "b": 2}`,
+  query: ".a",
+};
 
 describe("sendJQ", () => {
   test("executes a simple query and returns results", async () => {
-    const result = await send(makeRequest());
+    const result = await send(request);
     expect(result.response).toEqual(["1"]);
   });
 
@@ -28,7 +25,7 @@ describe("sendJQ", () => {
       async () => ({stdout: "", stderr: "parse error: Invalid numeric literal at line 1", exitCode: 1}),
     );
 
-    await expect(send(makeRequest({query: "..invalid.."}))).rejects.toThrow("jq error");
+    await expect(send({...request, query: "..invalid.."})).rejects.toThrow("jq error");
   });
 
   test("handles empty results", async () => {
@@ -36,7 +33,17 @@ describe("sendJQ", () => {
       async () => ({stdout: "", stderr: "", exitCode: 0}),
     );
 
-    const result = await send(makeRequest({query: ".nonexistent"}));
+    const result = await send({...request, query: ".nonexistent"});
     expect(result.response).toEqual(["null"]);
+  });
+
+  test("transforms every document of a JSONL stream", async () => {
+    const result = await send({...request, json: `{"a": 1}
+{"a": 2}`});
+    expect(result.response).toEqual(["1", "2"]);
+  });
+
+  test("rejects on invalid json body", async () => {
+    await expect(send({...request, json: "not json"})).rejects.toThrow("jq error");
   });
 });

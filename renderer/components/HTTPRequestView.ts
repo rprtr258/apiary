@@ -31,10 +31,10 @@ function responseBadge(response: t.HTTPResponse): HTMLElement {
   const statusName = code in HTTPCodes ? HTTPCodes[code as keyof typeof HTTPCodes] : undefined;
   const tooltip = statusName !== undefined ? `${code} ${statusName}` : `${code}`;
 
-  const tagType = 
+  const tagType =
     code < 300 ? "success" :
     code < 500 ? "warning" :
-                 "error";
+    "error";
   return NTag({
     label: `${code}`,
     color: tagColors[tagType],
@@ -167,10 +167,11 @@ export default function HTTPRequestView(
       const request = r.request;
       currentRequest = request;
 
-      const el_input_group = NInputGroup({style: {
-        display: "grid",
-        gridTemplateColumns: "1fr 10fr 1fr",
-      }},
+      const el_input_group = NInputGroup(
+        {style: {
+          display: "grid",
+          gridTemplateColumns: "1fr 10fr 1fr",
+        }},
         NSelect({
           options: Object.keys(Methods).map(method => ({label: method, value: method})),
           placeholder: request.method,
@@ -180,7 +181,7 @@ export default function HTTPRequestView(
           placeholder: "URL",
           value: request.url,
           on: {update: (url: string) => updateRequest({url})},
-        }),
+        }).el,
         el_send.el,
       );
 
