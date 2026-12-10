@@ -51,7 +51,6 @@ export default function(props: {
           borderRadius: "4px",
           cursor: "pointer",
         },
-        onclick: () => delete_kv(id),
       },
       NIcon({
         component: DeleteOutline,

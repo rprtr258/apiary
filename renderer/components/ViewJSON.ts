@@ -20,7 +20,7 @@ export default function(init_value: string) {
         changes: {from: 0, to: editor.state.doc.length, insert: state.value},
       });
     }
-    transform(state.value, state.query) // TODO: can't transform if body is stream of jsons
+    transform(state.value, state.query)
       .then(v => {
         switch (v.kind) {
         case "ok":
@@ -48,21 +48,42 @@ export default function(init_value: string) {
       ],
     }),
   });
-  update(init_value);
 
-  // TODO: put input under editor
   const el_input = NInput({
     placeholder: "JQ query",
-    status: jqerror.value !== undefined ? "error" : "success", // TODO: update
     on: {update: (v: string) => {
       state.query = v;
       update(state.value);
     }},
-  }).el;
-  const el_tooltip = NTooltip({ // TODO: show over input
-    show: jqerror.value !== undefined,
-    placement: "bottom",
-  }, jqerror.value ?? "");
+  });
+  const el_tooltip = NTooltip({style: {
+    position: "absolute",
+    bottom: "calc(100% + 4px)",
+    left: "0",
+    maxWidth: "100%",
+    width: "max-content",
+    background: "var(--bg2)",
+    color: "var(--err)",
+    border: "1px solid var(--err)",
+    padding: "4px 8px",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    zIndex: "10",
+  }}, "");
+  const el_input_area = m("div", {style: {position: "relative", flexShrink: "0", display: "grid", gridTemplateColumns: "1fr"}}, el_input.el, el_tooltip);
+
+  const unsub_jqerror = jqerror.sub(function*() {
+    while (true) {
+      const err = yield;
+      el_input.setStatus(err !== undefined ? "error" : "success");
+      el_tooltip.replaceChildren(err ?? "");
+      // setDisplay would restore the "none" NTooltip initialized with as the
+      // "original" display, so the tooltip is driven directly.
+      el_tooltip.style.display = err !== undefined ? "block" : "none";
+    }
+  }());
+
+  update(init_value);
 
   return {
     el: m("div", {
@@ -72,9 +93,10 @@ export default function(init_value: string) {
         display: "flex",
         flexDirection: "column",
       },
-    }, el_input, el_tooltip, el),
+    }, el, el_input_area),
     update,
     unmount() {
+      unsub_jqerror();
       editor.destroy();
     },
   };
