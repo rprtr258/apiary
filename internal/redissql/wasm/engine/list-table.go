@@ -46,6 +46,7 @@ func (t *rlistTable) Schema() sql.Schema {
 func (t *rlistTable) Partitions(*sql.Context) (sql.PartitionIter, error) {
 	return &partitionIter{}, nil
 }
+
 func (t *rlistTable) PartitionRows(ctx *sql.Context, _ sql.Partition) (sql.RowIter, error) {
 	// one LRANGE per list fetches all elements in a single round trip
 	return rowsForType(ctx, t.rdb, "list", func(ctx *sql.Context, key string) ([]sql.Row, error) {

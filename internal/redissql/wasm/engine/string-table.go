@@ -92,6 +92,7 @@ func (t *rstringTable) Schema() sql.Schema {
 func (t *rstringTable) Partitions(*sql.Context) (sql.PartitionIter, error) {
 	return &partitionIter{}, nil
 }
+
 func (t *rstringTable) PartitionRows(*sql.Context, sql.Partition) (sql.RowIter, error) {
 	return &rstringRowIter{rdb: t.rdb}, nil
 }

@@ -51,6 +51,7 @@ func (t *rzsetTable) Schema() sql.Schema {
 func (t *rzsetTable) Partitions(*sql.Context) (sql.PartitionIter, error) {
 	return &partitionIter{}, nil
 }
+
 func (t *rzsetTable) PartitionRows(ctx *sql.Context, _ sql.Partition) (sql.RowIter, error) {
 	return rowsForType(ctx, t.rdb, "zset", func(ctx *sql.Context, key string) ([]sql.Row, error) {
 		elems, err := t.rdb.ZRangeWithScores(ctx, key, 0, -1)

@@ -46,6 +46,7 @@ func (t *rhashTable) Schema() sql.Schema {
 func (t *rhashTable) Partitions(*sql.Context) (sql.PartitionIter, error) {
 	return &partitionIter{}, nil
 }
+
 func (t *rhashTable) PartitionRows(ctx *sql.Context, _ sql.Partition) (sql.RowIter, error) {
 	return rowsForType(ctx, t.rdb, "hash", func(ctx *sql.Context, key string) ([]sql.Row, error) {
 		elems, err := t.rdb.HGetAll(ctx, key)

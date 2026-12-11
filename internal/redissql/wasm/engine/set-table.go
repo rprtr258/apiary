@@ -41,6 +41,7 @@ func (t *rsetTable) Schema() sql.Schema {
 func (t *rsetTable) Partitions(*sql.Context) (sql.PartitionIter, error) {
 	return &partitionIter{}, nil
 }
+
 func (t *rsetTable) PartitionRows(ctx *sql.Context, _ sql.Partition) (sql.RowIter, error) {
 	return rowsForType(ctx, t.rdb, "set", func(ctx *sql.Context, key string) ([]sql.Row, error) {
 		elems, err := t.rdb.SMembers(ctx, key)
