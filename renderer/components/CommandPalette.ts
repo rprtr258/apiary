@@ -143,10 +143,10 @@ function Item({item, on}: ItemProps) {
     item.group !== undefined ? item.group+":" :
     null;
   const shortcut =
-    (item.shortcut ?? []).length > 0 ?
+    item.shortcut !== undefined && item.shortcut.length > 0 ?
         m("div",
           {class: styles.itemShortcut},
-          item.shortcut!.flatMap((key, i) => [
+          item.shortcut.flatMap((key, i) => [
             i > 0 ?  m("span", {class: styles.shortcutSeparator}, "+") : null,
             m("kbd", {class: styles.shortcutKey}, key),
           ]),

@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect} from "bun:test";
 import {NTree, NTag, NEmpty, TagType, tagColors} from "./dataview.ts";
 import {TreeOption} from "./dataview.ts";
@@ -243,7 +244,7 @@ describe("NEmpty component", () => {
 
     const h1 = empty.querySelector("h1");
     expect(h1).not.toBeNull();
-    expect(h1!.textContent).toContain("Test Title");
+    expect(requireNonNull(h1).textContent).toContain("Test Title");
 
     const textNodes = Array.from(empty.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
     const descriptionNode = textNodes.find(n => n.textContent?.includes("Test Description") ?? false);
@@ -259,7 +260,7 @@ describe("NEmpty component", () => {
 
     const h1 = empty.querySelector("h1");
     expect(h1).not.toBeNull();
-    expect(h1!.textContent).toContain("404");
-    expect(h1!.textContent).toContain("Not Found");
+    expect(requireNonNull(h1).textContent).toContain("404");
+    expect(requireNonNull(h1).textContent).toContain("Not Found");
   });
 });

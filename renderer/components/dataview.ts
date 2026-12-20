@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {css} from "../lib/styles.ts";
 import {clone, m, DOMNode} from "../lib/utils.ts";
 import {ItemBadge} from "../plugins/item.ts";
@@ -191,9 +192,9 @@ type FlatRow = {
 // meaning.
 function boundaryDrop(pos: "before" | "inside" | "after", v: TreeOption, row: FlatRow): {el: HTMLElement, pos: "before" | "inside" | "after", node: TreeOption, indent: number} | undefined {
   if (pos === "before" && row.prev !== undefined && row.prev.parent === row.parent)
-    return {el: row.prev.el!, pos: "after", node: row.prev.option, indent: row.prev.level};
+    return {el: requireNonNull(row.prev.el), pos: "after", node: row.prev.option, indent: row.prev.level};
   if (pos === "after" && row.next !== undefined && row.next.parent === v && (row.next.option.draggable ?? true))
-    return {el: row.next.el!, pos: "before", node: row.next.option, indent: row.next.level};
+    return {el: requireNonNull(row.next.el), pos: "before", node: row.next.option, indent: row.next.level};
   return undefined;
 }
 
@@ -306,7 +307,7 @@ export function NTree(props: NTreeProps) {
         },
         oncontextmenu: props.on.context_menu !== undefined ? (e: MouseEvent) => {
           e.preventDefault();
-          props.on.context_menu!(v, e);
+          props.on.context_menu?.(v, e);
         } : undefined,
       },
       m("div", {style: {width: `${level * 1.5}em`, minWidth: "0", flexShrink: "1"}}, " "),

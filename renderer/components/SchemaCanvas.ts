@@ -1,6 +1,6 @@
 import {getBoxToBoxArrow} from "perfect-arrows";
 import * as t from "@/types.ts";
-import {hashmod} from "@/shared.ts";
+import {hashmod, requireNonNull} from "@/shared.ts";
 import {m, s} from "../lib/utils.ts";
 import PanZoom from "./panzoom.ts";
 
@@ -195,11 +195,11 @@ export default function SchemaCanvas(el: HTMLElement): {loaded: (data: SchemaDat
     // mainGroup's transform is exactly translate(...) scale(...), so the
     // client->user-space conversion has a closed form; dragSvgRect is
     // cached at drag start (the svg itself does not move during a drag).
-    const rect = pending.dragSvgRect!;
+    const rect = requireNonNull(pending.dragSvgRect);
     const x = (move.clientX - rect.left - panzoom.translate[0]) / panzoom.scale - dragOffsetX;
     const y = (move.clientY - rect.top - panzoom.translate[0]) / panzoom.scale - dragOffsetY;
     draggedNode.setAttribute("transform", `translate(${x},${y})`);
-    const tableId = draggedNode.getAttribute("data-id")!;
+    const tableId = requireNonNull(draggedNode.getAttribute("data-id"));
     tablePositions[tableId].x = x;
     tablePositions[tableId].y = y;
     if (currentData !== null) drawArrows(currentData);

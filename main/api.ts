@@ -356,8 +356,8 @@ export const HTTPSource = {
       finalRequest.method = modifiedRequest.method ?? finalRequest.method;
       finalRequest.url = modifiedRequest.url ?? finalRequest.url;
       finalRequest.body = modifiedRequest.body ?? finalRequest.body;
-      if ((modifiedRequest.headers ?? []).length > 0) {
-        finalRequest.headers = modifiedRequest.headers!;
+      if (modifiedRequest.headers !== undefined && modifiedRequest.headers.length > 0) {
+        finalRequest.headers = modifiedRequest.headers;
       }
     }
 

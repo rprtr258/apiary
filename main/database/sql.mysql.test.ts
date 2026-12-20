@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect} from "bun:test";
 import {parsePlan, columnMeta, dataTypeMeta, quoteIdent} from "./sql.mysql";
 import {ColumnType} from "@/types.ts";
@@ -66,17 +67,17 @@ describe("parseMysqlPlan", () => {
   });
 
   test("splits scan qualifiers into fields, keeping conditions in the label", () => {
-    const plan = parsePlan(
+    const plan = requireNonNull(parsePlan(
       "-> Index lookup on s using idx_value  (cost=0.35 rows=1) (actual time=0.020..0.020 rows=1 loops=1)",
-    )!;
+    ));
     expect(plan.root.title).toBe("Index lookup");
     expect(plan.root.kind).toBe("index");
     expect(plan.root.table).toBe("s");
     expect(plan.root.index).toBe("idx_value");
 
-    const cond = parsePlan(
+    const cond = requireNonNull(parsePlan(
       "-> Index lookup on h using PRIMARY (h.`key` = s.`key`)  (cost=0.25 rows=1) (actual time=0.008..0.010 rows=1 loops=1)",
-    )!;
+    ));
     expect(cond.root.title).toBe("Index lookup (h.`key` = s.`key`)");
     expect(cond.root.table).toBe("h");
     expect(cond.root.index).toBe("PRIMARY");

@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {SQLRequest, SQLSourceRequest, TableRead, TableFilter, RowValue, CellUpdate, SQLResponse, Database} from "@/types.ts";
 import {describeTable, quoteIdent, send, sendBatch} from "./sql.ts";
 
@@ -106,7 +107,7 @@ export function buildTableUpdateStatements(
       byRow.set(key, new Map());
       pkByKey.set(key, u.pkValues);
     }
-    byRow.get(key)!.set(u.column, u.value);
+    requireNonNull(byRow.get(key)).set(u.column, u.value);
   }
 
   const q = (s: string) => quoteIdent(request.database, s);
@@ -114,7 +115,7 @@ export function buildTableUpdateStatements(
     const set = [...changes.entries()]
       .map(([col, value]) => `${q(col)} = ${sqlLiteral(request.database, value)}`)
       .join(", ");
-    const where = pkByKey.get(key)!
+    const where = requireNonNull(pkByKey.get(key))
       // `= NULL` never matches any row: sqlite permits NULL pk values, so use IS NULL.
       .map((v, i) => v === null
         ? `${q(pkColumns[i])} IS NULL`
@@ -163,7 +164,7 @@ export async function buildReadTableQuery(request: Omit<SQLRequest, "query">, re
   const orderTerms = read.orderBy.map(sc => `${q(sc.column)} ${sc.direction.toUpperCase()}`);
   try {
     orderTerms.push(...(await tablePrimaryKeyColumns(request, read.table)).map(c => `${q(c)} ASC`));
-  } catch (_e) {
+  } catch {
     // best-effort: order as well as we can
   }
   const orderBy = orderTerms.length > 0 ? ` ORDER BY ${orderTerms.join(", ")}` : "";

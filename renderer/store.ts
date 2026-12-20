@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {z} from "zod";
 import * as t from "@/types.ts";
 import {api} from "./api.ts";
@@ -455,7 +456,7 @@ export async function update_request(id: t.RequestID, patch: Partial<t.Request>)
 
   // Revert only if no newer persist (or fetch/rename) has replaced the state since (identity
   // check) — and to the last persisted state, never to a never-persisted optimistic patch.
-  const recorded = lastPersisted.get(id)!;
+  const recorded = requireNonNull(lastPersisted.get(id));
   const is_current = store.loadedRequests[id] === optimistic;
   if (is_current) {
     store.loadedRequests[id] = recorded.request;

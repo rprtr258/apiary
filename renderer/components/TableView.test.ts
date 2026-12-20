@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect, mock, beforeEach} from "bun:test";
 import RequestTableViewer, {DataTable, primaryKeyColumns} from "./TableView.ts";
 import * as t from "@/types.ts";
@@ -130,7 +131,7 @@ describe("DataTable editing", () => {
   test("enter commits the full changed-cell list, row identified by pk values", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[1], "dblclick");
-    const input = cells(table)[1].querySelector<HTMLInputElement>("[data-testid=\"cell-input\"]")!;
+    const input = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("[data-testid=\"cell-input\"]"));
     input.value = "x";
     fireKey(input, "Enter");
     expect(edits.at(-1)).toEqual([{pkValues: [1], column: "name", value: "x"}]);
@@ -143,11 +144,11 @@ describe("DataTable editing", () => {
   test("committing the original value clears the edit", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[1], "dblclick");
-    const input = cells(table)[1].querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
     fire(cells(table)[1], "dblclick");
-    const input2 = cells(table)[1].querySelector<HTMLInputElement>("input")!;
+    const input2 = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("input"));
     input2.value = "a";
     fireKey(input2, "Enter");
     expect(edits.at(-1)).toEqual([]);
@@ -157,7 +158,7 @@ describe("DataTable editing", () => {
   test("blur (outer click) commits and removes the input", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[1], "dblclick");
-    const input = cells(table)[1].querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("input"));
     input.value = "z";
     fire(input, "blur");
     expect(edits.at(-1)).toEqual([{pkValues: [1], column: "name", value: "z"}]);
@@ -167,7 +168,7 @@ describe("DataTable editing", () => {
   test("escape discards the in-progress edit", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[1], "dblclick");
-    const input = cells(table)[1].querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("input"));
     input.value = "zzz";
     fireKey(input, "Escape");
     expect(edits.at(-1)).toEqual([]);
@@ -178,7 +179,7 @@ describe("DataTable editing", () => {
   test("boolean cells get a true/false dropdown", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[2], "dblclick");
-    const select = cells(table)[2].querySelector<HTMLSelectElement>("[data-testid=\"cell-select\"]")!;
+    const select = requireNonNull(cells(table)[2].querySelector<HTMLSelectElement>("[data-testid=\"cell-select\"]"));
     expect(select).not.toBeNull();
     expect(select.value).toBe("false");
     select.value = "true";
@@ -190,7 +191,7 @@ describe("DataTable editing", () => {
   test("boolean dropdown without change closes on blur", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[2], "dblclick");
-    const select = cells(table)[2].querySelector<HTMLSelectElement>("select")!;
+    const select = requireNonNull(cells(table)[2].querySelector<HTMLSelectElement>("select"));
     fire(select, "blur");
     expect(edits.at(-1)).toEqual([]);
     expect(cells(table)[2].querySelector("select")).toBeNull();
@@ -199,7 +200,7 @@ describe("DataTable editing", () => {
   test("right-click offers Set NULL for nullable columns", () => {
     const {table, edits} = makeTable();
     fireMouse(cells(table)[1], "contextmenu");
-    const item = document.querySelector<HTMLElement>("[data-testid=\"set-null\"]")!;
+    const item = requireNonNull(document.querySelector<HTMLElement>("[data-testid=\"set-null\"]"));
     expect(item).not.toBeNull();
     item.click();
     expect(edits.at(-1)).toEqual([{pkValues: [1], column: "name", value: null}]);
@@ -215,11 +216,11 @@ describe("DataTable editing", () => {
   test("invalid number aborts commit, stays red, and can be fixed", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[0], "dblclick");
-    const input = cells(table)[0].querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(cells(table)[0].querySelector<HTMLInputElement>("input"));
     input.value = "abc";
     fireKey(input, "Enter");
     expect(edits.at(-1)).toEqual([]);
-    const invalidInput = cells(table)[0].querySelector<HTMLInputElement>("input")!;
+    const invalidInput = requireNonNull(cells(table)[0].querySelector<HTMLInputElement>("input"));
     expect(invalidInput).not.toBeNull();
     expect(invalidInput.value).toBe("abc");
     expect(cells(table)[0].classList.length).toBeGreaterThan(0);
@@ -233,7 +234,7 @@ describe("DataTable editing", () => {
   test("edits survive data reload (keyed by pk values)", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[1], "dblclick");
-    const input = cells(table)[1].querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
     table.update({columns: DATA.columns, typenames: DATA.typenames, types: DATA.types, rows: DATA.rows as t.RowValue[][], on: {}});
@@ -245,7 +246,7 @@ describe("DataTable editing", () => {
   test("clearEdits resets everything", () => {
     const {table, edits} = makeTable();
     fire(cells(table)[1], "dblclick");
-    const input = cells(table)[1].querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(cells(table)[1].querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
     table.clearEdits();
@@ -339,15 +340,15 @@ function setColumn(el: HTMLElement, name: string): void {
   // The testid sits on the NSelectInput wrapper; the editable input is inside it.
   const input = el.querySelector<HTMLInputElement>("[data-testid=\"filter-column\"] input");
   expect(input).not.toBeNull();
-  setInput(input!, name);
+  setInput(requireNonNull(input), name);
 }
 
 function filterValue(el: HTMLElement): HTMLInputElement {
-  return el.querySelector<HTMLInputElement>("input[data-testid=\"filter-value\"]")!;
+  return requireNonNull(el.querySelector<HTMLInputElement>("input[data-testid=\"filter-value\"]"));
 }
 
 function filterExpr(el: HTMLElement): HTMLInputElement {
-  return el.querySelector<HTMLInputElement>("input[data-testid=\"filter-expr\"]")!;
+  return requireNonNull(el.querySelector<HTMLInputElement>("input[data-testid=\"filter-expr\"]"));
 }
 
 describe("TableViewer toolbar", () => {
@@ -367,21 +368,21 @@ describe("TableViewer toolbar", () => {
   test("apply runs updates by pk and changed columns, then clears and reloads", async () => {
     const el = makeViewer();
     const apply = buttonByText(el, "Apply");
-    expect(apply.closest("div")!.style.display).toBe("none");
+    expect(requireNonNull(apply.closest("div")).style.display).toBe("none");
 
-    const container = el.querySelector("[data-testid=\"data-container\"]")!;
+    const container = requireNonNull(el.querySelector("[data-testid=\"data-container\"]"));
     await flush();
     const nameCell = container.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     fire(nameCell, "dblclick");
-    const input = nameCell.querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(nameCell.querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
-    expect(apply.closest("div")!.style.display).not.toBe("none");
+    expect(requireNonNull(apply.closest("div")).style.display).not.toBe("none");
 
     apply.click();
     await flush();
     expect(updateCalls).toEqual([["s1", "users", ["id"], [{pkValues: [1], column: "name", value: "x"}]]]);
-    const after = el.querySelector("[data-testid=\"data-container\"]")!.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
+    const after = requireNonNull(el.querySelector("[data-testid=\"data-container\"]")).querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     expect(after.textContent).toBe("a");
   });
 
@@ -391,8 +392,8 @@ describe("TableViewer toolbar", () => {
     await flush();
     const banner = [...el.querySelectorAll("span")].find(s => s.textContent === "No primary key — editing disabled");
     expect(banner).toBeDefined();
-    expect(banner!.style.display).not.toBe("none");
-    const cell = el.querySelector("[data-testid=\"data-container\"]")!.querySelectorAll("[data-testid=\"data-cell\"]")[1];
+    expect(requireNonNull(banner).style.display).not.toBe("none");
+    const cell = requireNonNull(el.querySelector("[data-testid=\"data-container\"]")).querySelectorAll("[data-testid=\"data-cell\"]")[1];
     fire(cell, "dblclick");
     expect(cell.querySelector("input")).toBeNull();
   });
@@ -403,19 +404,19 @@ describe("TableViewer toolbar", () => {
     await flush();
     const banner = [...el.querySelectorAll("span")].find(s => s.textContent === "Read-only source — editing disabled");
     expect(banner).toBeDefined();
-    expect(banner!.style.display).not.toBe("none");
+    expect(requireNonNull(banner).style.display).not.toBe("none");
   });
 
   test("copy requests the script from the main process", async () => {
     const el = makeViewer();
-    const container = el.querySelector("[data-testid=\"data-container\"]")!;
+    const container = requireNonNull(el.querySelector("[data-testid=\"data-container\"]"));
     await flush();
     const nameCell = container.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     fire(nameCell, "dblclick");
-    const input = nameCell.querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(nameCell.querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
-    expect(buttonByText(el, "Apply").closest("div")!.style.display).not.toBe("none");
+    expect(requireNonNull(buttonByText(el, "Apply").closest("div")).style.display).not.toBe("none");
     buttonByText(el, "Copy").click(); // the mock logs the request synchronously
     expect(buildCalls).toEqual([["s1", "users", ["id"], [{pkValues: [1], column: "name", value: "x"}]]]);
   });
@@ -450,20 +451,20 @@ describe("TableViewer toolbar", () => {
 
   test("cancel clears edits", async () => {
     const el = makeViewer();
-    const container = el.querySelector("[data-testid=\"data-container\"]")!;
+    const container = requireNonNull(el.querySelector("[data-testid=\"data-container\"]"));
     await flush();
     const nameCell = container.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     fire(nameCell, "dblclick");
-    const input = nameCell.querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(nameCell.querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
     const apply = buttonByText(el, "Apply");
-    expect(apply.closest("div")!.style.display).not.toBe("none");
+    expect(requireNonNull(apply.closest("div")).style.display).not.toBe("none");
 
     buttonByText(el, "Cancel").click();
-    const after = el.querySelector("[data-testid=\"data-container\"]")!.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
+    const after = requireNonNull(el.querySelector("[data-testid=\"data-container\"]")).querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     expect(after.textContent).toBe("a");
-    expect(apply.closest("div")!.style.display).toBe("none");
+    expect(requireNonNull(apply.closest("div")).style.display).toBe("none");
   });
 
   test("filter applies debounced with the value, refreshes the filtered count, and paginates", async () => {
@@ -496,7 +497,7 @@ describe("TableViewer toolbar", () => {
 
   test("invalid manual filter shows an error notification and keeps the view", async () => {
     const el = makeViewer();
-    const container = el.querySelector("[data-testid=\"data-container\"]")!;
+    const container = requireNonNull(el.querySelector("[data-testid=\"data-container\"]"));
     await flush();
     expect(container.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]").length).toBeGreaterThan(0);
     state.performError = "syntax error at or near \"==\"";
@@ -511,7 +512,7 @@ describe("TableViewer toolbar", () => {
     expect(read.filter).toEqual({kind: "manual", expr: "id =="});
     expect(notifications.some(n => n[0] === "error" && n[1] === "Could not load data" &&
       (n[2] as {error: string}).error === "syntax error at or near \"==\"")).toBe(true);
-    const cell = el.querySelector("[data-testid=\"data-container\"]")!.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
+    const cell = requireNonNull(el.querySelector("[data-testid=\"data-container\"]")).querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     expect(cell.textContent).toBe("a");
   });
 
@@ -526,15 +527,15 @@ describe("TableViewer toolbar", () => {
     expect(performCalls.length).toBe(2);
     const nameCell = el.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]")[1];
     fire(nameCell, "dblclick");
-    const input = nameCell.querySelector<HTMLInputElement>("input")!;
+    const input = requireNonNull(nameCell.querySelector<HTMLInputElement>("input"));
     input.value = "x";
     fireKey(input, "Enter");
     const apply = buttonByText(el, "Apply");
-    expect(apply.closest("div")!.style.display).not.toBe("none");
+    expect(requireNonNull(apply.closest("div")).style.display).not.toBe("none");
     apply.click();
     await flush();
     expect(updateCalls).toEqual([["s1", "users", ["id"], [{pkValues: [1], column: "name", value: "x"}]]]);
-    expect((performCalls.at(-1)![1] as t.TableRead).filter).toEqual({kind: "simple", column: "id", op: "=", value: "1"});
+    expect((requireNonNull(performCalls.at(-1))[1] as t.TableRead).filter).toEqual({kind: "simple", column: "id", op: "=", value: "1"});
   });
 });
 

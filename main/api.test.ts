@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect, mock, beforeEach} from "bun:test";
 import * as t from "@/types.ts";
 import {Create, CreateDraft, Delete, DeleteDir, Duplicate, HTTPSource, List, Move, Rename, resolveSQLRequest} from "./api.ts";
@@ -227,7 +228,7 @@ describe("draft lifecycle", () => {
 
     const raw = JSON.parse(files["db.json"].toString()) as v2;
     expect(raw.drafts).toEqual([]);
-    expect(raw.request!.find((r) => r.id === id)).toBeUndefined();
+    expect(requireNonNull(raw.request).find((r) => r.id === id)).toBeUndefined();
   });
 
   test("DeleteDir removes the subtree and keeps siblings", async () => {
@@ -242,9 +243,9 @@ describe("draft lifecycle", () => {
     await flushSave();
 
     const raw = JSON.parse(files["db.json"].toString()) as v2;
-    expect(raw.request!.find((r) => r.id === id1)).toBeUndefined();
-    expect(raw.request!.find((r) => r.id === id2)).toBeUndefined();
-    expect(raw.request!.find((r) => r.id === id3)).toBeDefined();
+    expect(requireNonNull(raw.request).find((r) => r.id === id1)).toBeUndefined();
+    expect(requireNonNull(raw.request).find((r) => r.id === id2)).toBeUndefined();
+    expect(requireNonNull(raw.request).find((r) => r.id === id3)).toBeDefined();
   });
 
   test("Rename of a draft demotes it to a regular request", async () => {

@@ -1,5 +1,5 @@
 import * as t from "@/types.ts";
-import {hashmod} from "@/shared.ts";
+import {hashmod, requireNonNull} from "@/shared.ts";
 import {foreignObject, m, s} from "../../lib/utils.ts";
 import {css} from "../../lib/styles.ts";
 import PanZoom from "../../components/panzoom.ts";
@@ -300,7 +300,7 @@ export default function PlanDiagram(el: HTMLElement): {
         "stroke-width": 1.5,
       });
     };
-    edgesGroup.replaceChildren(...nodes.filter((p): p is Placed & {parent: number} => p.parent !== undefined).map(p => edgePath(p, byId.get(p.parent)!)));
+    edgesGroup.replaceChildren(...nodes.filter((p): p is Placed & {parent: number} => p.parent !== undefined).map(p => edgePath(p, requireNonNull(byId.get(p.parent)))));
     const nodeGroup = (p: Placed): SVGGElement => {
       const isExpanded = expanded.has(p.n);
       const rect = s("rect", {
@@ -333,7 +333,7 @@ export default function PlanDiagram(el: HTMLElement): {
         }, truncate(p.n.alias !== undefined ? `${p.n.table} as ${p.n.alias}` : p.n.table, 22)) : null,
       );
       if (isExpanded)
-        g.append(foreignObject(p.x, p.y + NODE_H, p.w, p.h - NODE_H, bodies.get(p.n)!));
+        g.append(foreignObject(p.x, p.y + NODE_H, p.w, p.h - NODE_H, requireNonNull(bodies.get(p.n))));
       g.addEventListener("click", e => {
         e.stopPropagation();
         if (expanded.has(p.n))

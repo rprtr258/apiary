@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import pg from "pg";
 import {TypeId, builtins as typeIDs} from "pg-types";
 import {createClientPool} from "./connection_pool.ts";
@@ -486,7 +487,7 @@ function splitTitle(title: string): {label: string, table?: string, index?: stri
   const m = /^(?<head>.+?)(?:\s+using\s+(?<index>"[^"]*"|\S+))?(?:\s+on\s+(?<table>"[^"]*"|\S+))(?:\s+(?<alias>"[^"]*"|\S+))?$/.exec(title);
   if (m === null)
     return {label: title};
-  const {head, index, table, alias} = m.groups!;
+  const {head, index, table, alias} = requireNonNull(m.groups);
   if (head === "Bitmap Index Scan")
     return {label: head, index: table};
   return {label: head, table, index, alias};

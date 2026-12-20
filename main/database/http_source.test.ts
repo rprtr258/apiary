@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect} from "bun:test";
 import {OpenAPI} from "openapi-types";
 import {JSONSchema} from "@/types.ts";
@@ -16,9 +17,9 @@ describe("parseSpec", () => {
   test("parses OpenAPI v2 endpoints", async () => {
     const endpoints = await parseSpec(petstoreV2);
     expect(endpoints.length).toBe(20);
-    const postPet = endpoints.find(e => e.method === "POST" && e.path === "/pet")!;
+    const postPet = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/pet"));
     expect(postPet.summary).toBe("Add a new pet to the store");
-    const getPet = endpoints.find(e => e.method === "GET" && e.path === "/pet/{petId}")!;
+    const getPet = requireNonNull(endpoints.find(e => e.method === "GET" && e.path === "/pet/{petId}"));
     expect(getPet.summary).toBe("Find pet by ID");
   });
 
@@ -30,7 +31,7 @@ describe("parseSpec", () => {
 
   test("extracts parameters from v3 endpoints", async () => {
     const endpoints = await parseSpec(petstoreV3);
-    const getEndpoint = endpoints.find(e => e.method === "GET")!;
+    const getEndpoint = requireNonNull(endpoints.find(e => e.method === "GET"));
     expect(getEndpoint.parameters).toEqual([
       {
         description: "Status values that need to be considered for filter",
@@ -49,7 +50,7 @@ describe("parseSpec", () => {
 
   test("extracts request body from v3 endpoints", async () => {
     const endpoints = await parseSpec(petstoreV3);
-    const postEndpoint = endpoints.find(e => e.method === "POST")!;
+    const postEndpoint = requireNonNull(endpoints.find(e => e.method === "POST"));
     expect(postEndpoint.requestBody).toBeTruthy();
     expect(postEndpoint.requestBody?.required).toBe(true);
   });
@@ -63,7 +64,7 @@ describe("parseSpec", () => {
 describe("generateExampleRequest", () => {
   test("generates example for v3 POST endpoint", async () => {
     const endpoints = await parseSpec(petstoreV3);
-    const endpoint = endpoints.find(e => e.method === "POST")!;
+    const endpoint = requireNonNull(endpoints.find(e => e.method === "POST"));
     const example = generateExampleRequest(endpoint, "", {type: "none"});
     expect(example.method).toBe("POST");
     expect(example.body).toBeTruthy();
@@ -72,7 +73,7 @@ describe("generateExampleRequest", () => {
 
   test("generates example for v3 GET endpoint with query params", async () => {
     const endpoints = await parseSpec(petstoreV3);
-    const endpoint = endpoints.find(e => e.method === "GET")!;
+    const endpoint = requireNonNull(endpoints.find(e => e.method === "GET"));
     const example = generateExampleRequest(endpoint, "", {type: "none"});
     expect(example.method).toBe("GET");
   });
@@ -122,7 +123,7 @@ describe("generateExampleRequest from ported Go tests", () => {
   test("generates example for petstore order", async () => {
     const endpoints = await parseSpec(petstoreV3);
     expect(endpoints.length).toBe(19);
-    const endpoint = endpoints.find(e => e.method === "POST" && e.path === "/store/order")!;
+    const endpoint = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/store/order"));
     const example = generateExampleRequest(endpoint, "https://petstore.swagger.io/v2", {type: "none"});
     expect(example.method).toBe("POST");
     expect(example.url).toBe("https://petstore.swagger.io/v2/store/order");
@@ -172,7 +173,7 @@ describe("generateExampleRequest from ported Go tests", () => {
 
   test("generates example with many properties (no limit in TS)", async () => {
     const endpoints = await parseSpec(testapi2V2);
-    const endpoint = endpoints.find(e => e.method === "POST" && e.path === "/test")!;
+    const endpoint = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/test"));
     const example = generateExampleRequest(endpoint, "https://api.example.com/v1", {type: "none"});
     const body = JSON.parse(example.body) as Record<string, unknown>;
     expect(Object.keys(body).length).toBe(15);
@@ -197,7 +198,7 @@ describe("generateExampleRequest from ported Go tests", () => {
     for (const path of postPaths) {
       const endpoint = endpoints.find(e => e.method === "POST" && e.path === path);
       expect(endpoint).toBeTruthy();
-      const example = generateExampleRequest(endpoint!, "http://localhost:8091/api/v3", {type: "none"});
+      const example = generateExampleRequest(requireNonNull(endpoint), "http://localhost:8091/api/v3", {type: "none"});
       expect(example.method).toBe("POST");
       expect(example.url).toBe(`http://localhost:8091/api/v3${path}`);
     }
@@ -205,7 +206,7 @@ describe("generateExampleRequest from ported Go tests", () => {
 
   test("generates example with exact output match", async () => {
     const endpoints = await parseSpec(petstoreV3);
-    const endpoint = endpoints.find(e => e.method === "POST" && e.path === "/store/order")!;
+    const endpoint = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/store/order"));
     const example = generateExampleRequest(endpoint, "https://petstore.swagger.io/v2", {type: "none"});
     expect(example).toEqual({
       url: "https://petstore.swagger.io/v2/store/order",

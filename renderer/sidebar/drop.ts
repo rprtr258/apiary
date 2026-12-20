@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {requestPreview, RequestID, Tree, TreeChild, TreeEntry} from "@/types.ts";
 import {TreeOption} from "../components/dataview.ts";
 
@@ -80,7 +81,7 @@ function plannedOrder(
   const siblings = current.filter(e => childKey(e) !== childKey(dragName));
   if (target.append)
     return {order: [...siblings, dragName], current};
-  const idx = siblings.findIndex(e => childKey(e) === childKey(target.target!));
+  const idx = siblings.findIndex(e => childKey(e) === childKey(requireNonNull(target.target)));
   // Target not in the sequence (merge with an equal-named dir): fall back
   // to appending
   const at = idx === -1 ? siblings.length : dropPosition === "before" ? idx : idx + 1;

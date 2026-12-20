@@ -8,16 +8,17 @@ import reflectionProtoDefinition from "./reflection.proto?raw";
 
 export const EmptyRequest: GRPCRequest = {target: "", method: "", payload: "", metadata: []};
 
-let reflectionReqType: protobuf.Type | undefined;
-let reflectionRespType: protobuf.Type | undefined;
+let reflectionTypes: {reqType: protobuf.Type, respType: protobuf.Type} | undefined;
 
-function ensureReflectionTypes(): void {
-  if (reflectionReqType !== undefined) {
-    return;
+function getReflectionTypes() {
+  if (reflectionTypes === undefined) {
+    const root = protobuf.parse(reflectionProtoDefinition).root;
+    reflectionTypes = {
+      reqType: root.lookupType("grpc.reflection.v1alpha.ServerReflectionRequest"),
+      respType: root.lookupType("grpc.reflection.v1alpha.ServerReflectionResponse"),
+    };
   }
-  const root = protobuf.parse(reflectionProtoDefinition).root;
-  reflectionReqType = root.lookupType("grpc.reflection.v1alpha.ServerReflectionRequest");
-  reflectionRespType = root.lookupType("grpc.reflection.v1alpha.ServerReflectionResponse");
+  return reflectionTypes;
 }
 
 /**
@@ -31,9 +32,7 @@ function makeReflectionCall(
   request: Record<string, unknown>,
   deadlineMs: number,
 ): Promise<Record<string, unknown>> {
-  ensureReflectionTypes();
-  const reqType = reflectionReqType!;
-  const respType = reflectionRespType!;
+  const {reqType, respType} = getReflectionTypes();
 
   const deadline = Date.now() + deadlineMs;
 
@@ -48,8 +47,11 @@ function makeReflectionCall(
       (err, resp) => {
         if (err !== null) {
           reject(err);
+        } else if (resp === undefined) {
+          reject(new Error("Missing gRPC reflection response"));
+        } else {
+          resolve(resp);
         }
-        resolve(resp!);
       },
     );
   });
