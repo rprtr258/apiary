@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {RequestID} from "@/types.ts";
 import {describe, test, expect} from "bun:test";
 import {Result} from "@/result.ts";
@@ -34,7 +35,7 @@ describe("createSourceCache", () => {
     await cache.fetch("a");
     fail = true;
     const entry = cache.get("a");
-    entry!.lastFetch = Date.now() - STALE_AFTER - 1; // backdate past the window
+    requireNonNull(entry).lastFetch = Date.now() - STALE_AFTER - 1; // backdate past the window
     await cache.fetch("a");
     expect(cache.get("a")?.items).toEqual(["x"]);
     expect(isStale(cache, "a")).toBe(false);
@@ -53,7 +54,7 @@ describe("createSourceCache", () => {
 
     const entry = cache.get("a");
     expect(entry).toBeDefined();
-    entry!.lastFetch = Date.now() - STALE_AFTER - 1; // backdate past the window
+    requireNonNull(entry).lastFetch = Date.now() - STALE_AFTER - 1; // backdate past the window
     await cache.ensureFresh(["a"]);
     expect(calls).toBe(2);
     expect(cache.get("a")?.items).toEqual(["2"]);
@@ -117,7 +118,7 @@ describe("listChildren", () => {
     });
     cache.seed("a", ok(["x"]));
     const entry = cache.get("a");
-    entry!.lastFetch = Date.now() - STALE_AFTER - 1; // backdate past the window
+    requireNonNull(entry).lastFetch = Date.now() - STALE_AFTER - 1; // backdate past the window
     const nodes = listChildren(cache, "a", entry => ({key: entry, label: entry}));
     expect(nodes).toEqual([{key: "x", label: "x"}]); // stale items served immediately
     await new Promise(resolve => setTimeout(resolve, 0)); // fetch starts on the next microtask

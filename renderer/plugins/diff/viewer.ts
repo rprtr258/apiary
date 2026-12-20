@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {EditorState, RangeSetBuilder} from "@codemirror/state";
 import {EditorView, ViewPlugin, ViewUpdate, Decoration} from "@codemirror/view";
 import {json} from "@codemirror/lang-json";
@@ -128,7 +129,7 @@ export default requestViewer(({el, show_request, update, unmounts}) => {
     }
 
     updateTimeout = window.setTimeout(() => {
-      api.requestPerform(id!).then(res => {
+      api.requestPerform(requireNonNull(id)).then(res => {
         if (res.kind === "err") {
           el_error.textContent = `Could not compute diff: ${res.value}`;
           el_error.style.display = "block";

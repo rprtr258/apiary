@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, expect, test, afterEach} from "bun:test";
 import {MouseEvent} from "happy-dom";
 import {ComponentItem, LayoutManager, RowCol} from "./manager.ts";
@@ -17,11 +18,11 @@ function makeManager(): LayoutManager {
 }
 
 const stacksOf = (manager: LayoutManager) => [...manager.stacks()];
-const titles = (stack: Stack): [string[], string] => [stack.children.map(c => c.title), titleOf(stack.activeComponentItem)!];
+const titles = (stack: Stack): [string[], string] => [stack.children.map(c => c.title), requireNonNull(titleOf(stack.activeComponentItem))];
 const titleOf = (item: Option<ComponentItem>) => item.map(v => v.title as string | undefined).getOr(undefined);
 const tabTitles = (stack: Stack) => [...stack.header.children]
   .filter(el => el.classList.contains("lm_tab"))
-  .map(el => el.firstChild!.textContent!);
+  .map(el => requireNonNull(requireNonNull(el.firstChild).textContent));
 
 // Simulates a full drag of `item`'s tab that ends with the cursor over `over`
 // (a tab element to drop on, or a stack header to drop past the last tab).
@@ -168,7 +169,7 @@ describe("LayoutManager", () => {
       expect(right.children[1].tab.element.classList.contains(cls.tabCurrent)).toBe(true);
 
       const rootCfg = manager.layout.root;
-      expect(shape(rootCfg!)).toEqual({
+      expect(shape(requireNonNull(rootCfg))).toEqual({
         row: [
           {stack: ["req-1"], active: 0},
           {stack: ["req-2", "req-3"], active: 1},

@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {none, Option, some} from "@/option.ts";
 import {clamp, m} from "../lib/utils.ts";
 import {JSONValue} from "@/types.ts";
@@ -357,7 +358,7 @@ export class LayoutManager {
   }
 
   removeItem(item: ComponentItem): void {
-    const stack = item.parent!;
+    const stack = requireNonNull(item.parent);
     const wasFocused = this.focusedComponentItem.isSome() && this.focusedComponentItem.value === item;
     stack.removeChild(item);
     if (!wasFocused) {
@@ -454,7 +455,7 @@ export class LayoutManager {
     if (e.button !== 0) {
       return;
     }
-    item.parent!.activeComponentItem = item;
+    requireNonNull(item.parent).activeComponentItem = item;
     this.pendingDrag = {item, x: e.clientX, y: e.clientY};
     const move = (ev: MouseEvent) => this.onPendingDragMove(ev);
     const up = () => {
@@ -624,7 +625,7 @@ export class LayoutManager {
   // Drop onto a tab header: reorder within the same stack or move into the
   // target stack at the dropped position.
   private dropOnTab(dragged: ComponentItem, stack: Stack, tabEl: HTMLElement | undefined): void {
-    const oldStack = dragged.parent!;
+    const oldStack = requireNonNull(dragged.parent);
     if (stack === oldStack) {
       // detach() destroys a stack emptied by the removal, so reordering the
       // sole tab must not run through detach/reinsert (it would revive the
@@ -659,7 +660,7 @@ export class LayoutManager {
       this.notifyChanged();
       return;
     }
-    const oldStack = dragged.parent!;
+    const oldStack = requireNonNull(dragged.parent);
     const edge = edgeOf(targetStack.itemsEl.getBoundingClientRect(), this.cursor);
     if (edge === "center") {
       if (targetStack === oldStack) {
@@ -727,7 +728,7 @@ export class LayoutManager {
 
   // Detach: remove from tree + DOM but preserve the Tab instance and its listeners.
   private detach(item: ComponentItem): void {
-    const stack = item.parent!;
+    const stack = requireNonNull(item.parent);
     const idx = stack.children.indexOf(item);
     if (idx === -1) {
       return;

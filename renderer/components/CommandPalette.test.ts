@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect, mock, beforeEach} from "bun:test";
 import {CommandPalette, Footer, styles} from "./CommandPalette.ts";
 import {m} from "../lib/utils.ts";
@@ -30,12 +31,12 @@ describe("CommandPalette", () => {
     const modal = palette.el.querySelector("div");
     expect(modal).not.toBeNull();
 
-    const input = modal!.querySelector("input");
+    const input = requireNonNull(modal).querySelector("input");
     expect(input).not.toBeNull();
-    expect(input!.getAttribute("placeholder")).toBe("Search commands...");
-    expect(input!.getAttribute("type")).toBe("text");
+    expect(requireNonNull(input).getAttribute("placeholder")).toBe("Search commands...");
+    expect(requireNonNull(input).getAttribute("type")).toBe("text");
 
-    const footer = modal!.querySelector("div");
+    const footer = requireNonNull(modal).querySelector("div");
     expect(footer).not.toBeNull();
   });
 
@@ -68,7 +69,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const input = palette.el.querySelector("input")!;
+    const input = requireNonNull(palette.el.querySelector("input"));
     input.value = "create";
     input.dispatchEvent(new Event("input", {bubbles: true}));
 
@@ -90,7 +91,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const input = palette.el.querySelector("input")!;
+    const input = requireNonNull(palette.el.querySelector("input"));
     input.value = "file";
     input.dispatchEvent(new Event("input", {bubbles: true}));
 
@@ -114,7 +115,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
 
     const arrowDownEvent = keyEvent("ArrowDown");
     modal.dispatchEvent(arrowDownEvent);
@@ -148,7 +149,7 @@ describe("CommandPalette", () => {
       expect(els.map(el => el.style.display)).toEqual(["", "", ""]);
       expect(els.map(e => e.classList.contains(styles.itemSelected))).toEqual([true, false, false]);
     }
-    const input = palette.el.querySelector("input")!;
+    const input = requireNonNull(palette.el.querySelector("input"));
     input.value = "a";
     input.dispatchEvent(new Event("input", {bubbles: true}));
     {
@@ -156,7 +157,7 @@ describe("CommandPalette", () => {
       expect(els.map(el => el.style.display)).toEqual(["none", "none", "none"]);
       expect(els.map(e => e.classList.contains(styles.itemSelected))).toEqual([true, false, false]);
     }
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
     modal.dispatchEvent(keyEvent("ArrowUp"));
     input.value = "";
     input.dispatchEvent(new Event("input", {bubbles: true}));
@@ -179,7 +180,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
     const escapeEvent = keyEvent("Escape");
     modal.dispatchEvent(escapeEvent);
 
@@ -207,7 +208,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
     modal.click();
 
     expect(closeMock).toHaveBeenCalledTimes(0);
@@ -226,7 +227,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
     const enterEvent = keyEvent("Enter");
     modal.dispatchEvent(enterEvent);
 
@@ -336,10 +337,10 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const input = palette.el.querySelector("input")!;
+    const input = requireNonNull(palette.el.querySelector("input"));
 
     const modal = palette.el.querySelector("div");
-    const allDivs = Array.from(modal!.querySelectorAll("div"));
+    const allDivs = Array.from(requireNonNull(modal).querySelectorAll("div"));
     const firstItem = allDivs.find(div => div.textContent.includes("Item 1"));
     expect(firstItem).not.toBeUndefined();
 
@@ -363,7 +364,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const input = palette.el.querySelector("input")!;
+    const input = requireNonNull(palette.el.querySelector("input"));
 
     const blurEvent = new Event("blur", {bubbles: true}) as FocusEvent;
     Object.defineProperty(blurEvent, "relatedTarget", {value: null});
@@ -409,11 +410,11 @@ describe("CommandPalette", () => {
     });
 
     palette.visible = true;
-    const input = palette.el.querySelector("input")!;
+    const input = requireNonNull(palette.el.querySelector("input"));
     input.value = "item 2";
     input.dispatchEvent(new Event("input", {bubbles: true}));
 
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
     const arrowDownEvent = keyEvent("ArrowDown");
     modal.dispatchEvent(arrowDownEvent);
 
@@ -442,7 +443,7 @@ describe("CommandPalette", () => {
 
     palette.visible = true;
 
-    const modal = palette.el.querySelector("div")!;
+    const modal = requireNonNull(palette.el.querySelector("div"));
 
     const arrowDownEvent = keyEvent("ArrowDown");
     for (let i = 0; i < 10; i++) {

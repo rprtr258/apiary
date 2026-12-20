@@ -94,9 +94,7 @@ jobs:
         run: bun run build
 
       - name: Package Electron app for Linux
-        run: bunx electron-builder --linux --config
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bunx electron-builder --linux --config --publish never
 
       - name: List release artifacts
         run: ls -la release/
@@ -157,9 +155,7 @@ jobs:
         run: bun run build
 
       - name: Package Electron app for macOS (${{ matrix.arch }})
-        run: bunx electron-builder --mac --${{ matrix.arch }} --config
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bunx electron-builder --mac --${{ matrix.arch }} --config --publish never
 
       - name: List release artifacts
         run: ls -la release/
@@ -220,9 +216,7 @@ jobs:
         run: bun run build
 
       - name: Package Electron app for Windows
-        run: bunx electron-builder --win --config
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bunx electron-builder --win --config --publish never
 
       - name: List release artifacts
         shell: pwsh
@@ -279,12 +273,9 @@ jobs:
           WIN_ARTIFACT=$(find artifacts/apiary-win-x64 -type f 2>/dev/null | head -1)
           if [[ -f "$WIN_ARTIFACT" ]]; then
             echo "Windows artifact found"
-            WINDOWS_FOUND=true
           else
             echo "Windows artifact NOT found"
-            WINDOWS_FOUND=false
           fi
-          export WINDOWS_FOUND # TODO: unused
 
           # Require at least Linux and macOS artifacts
           if [[ "$LINUX_FOUND" == "true" ]] && [[ "$MACOS_FOUND" == "true" ]]; then
@@ -313,7 +304,6 @@ jobs:
             echo "tag_name=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
           fi
 
-      # TODO: remove *.blockmap and *.yml THAT ARE FUCKING PUBLISHED FOR SOME FUCKING REASON FUCK YOU GITHUB
       - name: Create Release
         if: steps.check-artifacts.outputs.artifacts_ok == 'true'
         uses: softprops/action-gh-release@v3

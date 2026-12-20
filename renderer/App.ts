@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {LayoutConfig, REQUEST_TAB, SETTINGS_TAB} from "./layout/types.ts";
 import {Container, Tab} from "./layout/manager.ts";
 import * as t from "@/types.ts";
@@ -21,8 +22,8 @@ import {sourceBadge} from "./plugins/source.ts";
 import {loadSettings, settingsView} from "./settings.ts";
 
 function create() {
-  const kind = newRequestKind.value!;
-  const name = newRequestName.value!;
+  const kind = requireNonNull(newRequestKind.value);
+  const name = requireNonNull(newRequestName.value);
   store.createRequest(name, kind);
   createCancel();
   // TODO: show new request in list
@@ -540,7 +541,7 @@ function preApp(root: HTMLElement, store: Store) {
       positive_click: rename,
       negative_click: renameCancel,
       show: () => {
-        inputRename.value = store.requests[renameID.value!].path;
+        inputRename.value = store.requests[requireNonNull(renameID.value)].path;
         inputRename.focus();
       },
     },

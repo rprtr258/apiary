@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import Database from "better-sqlite3";
 import {createClientPool} from "./connection_pool.ts";
 import * as t from "@/types.ts";
@@ -137,7 +138,7 @@ ORDER BY name`}, [tableName]);
   try {
     const fkResult = await send({...request, query: "SELECT * FROM pragma_foreign_key_list(?)"}, [tableName]);
     foreign_keys = fkResult.rows.map(r => ({name: "", column: String(r[3]), schema: "", table: String(r[2]), to: String((r[4] as string | null) ?? ""), onUpdate: String(r[5]), onDelete: String(r[6])}));
-  } catch (_e) {
+  } catch {
     // Foreign keys query is best-effort
   }
 
@@ -210,16 +211,16 @@ function splitTitle(detail: string): {label: string, table?: string, index?: str
   const m = /^(?<head>SCAN|SEARCH)\s+(?<table>"[^"]*"|\S+)(?<rest>.*)$/.exec(detail);
   if (m === null)
     return {label: detail};
-  const {head, table, rest} = m.groups!;
+  const {head, table, rest} = requireNonNull(m.groups);
   const using = /^\s+USING\s+(?<index>.+?)(?<cond>\s*\([^()]*\))?$/.exec(rest);
   if (using === null)
     return {label: detail, table};
-  const g: Record<string, string | undefined> = using.groups!;
+  const g: Record<string, string | undefined> = requireNonNull(using.groups);
   const {index, cond} = g;
   return {
     label: cond !== undefined ? `${head} ${cond.trim()}` : head,
     table,
-    index: index!.trim(),
+    index: requireNonNull(index).trim(),
   };
 }
 

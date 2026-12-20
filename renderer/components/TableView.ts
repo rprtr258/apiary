@@ -483,11 +483,11 @@ export function DataTable() {
     buildEditor(td, j, i, undefined, false);
   }
 
-  function renderBodyCell(r: t.RowValue[], j: number, i: number): HTMLTableCellElement {
-    const column = lastProps!.columns[i];
+  function renderBodyCell(r: t.RowValue[], j: number, i: number, column: string): HTMLTableCellElement {
     const key = rowKeyOf(j);
     const cellKey = `${key}:${column}`;
-    const edited = editable !== undefined && (edits.get(key)?.changes.has(column) ?? false);
+    const editedValue = editable === undefined ? undefined : edits.get(key)?.changes.get(column);
+    const edited = editedValue !== undefined;
     const td = m("td", {
       style: {
         cursor: editable === undefined ? "default" : "cell",
@@ -499,7 +499,7 @@ export function DataTable() {
         backgroundColor: j % 2 === 0 ? "var(--row-even)" : "",
       },
       "data-testid": "data-cell",
-    }, render(edited ? edits.get(key)!.changes.get(column)! : r[i] ?? null));
+    }, render(edited ? editedValue : r[i] ?? null));
     if (edited)
       td.classList.add(edited_cell_style);
     if (invalid.has(cellKey)) {
@@ -586,7 +586,7 @@ export function DataTable() {
     }
     for (const [j, r] of rows.entries()) {
       for (let i = 0; i < columns.length; i++)
-        fragment.append(renderBodyCell(r, j, i));
+        fragment.append(renderBodyCell(r, j, i, columns[i]));
     }
     el_table.replaceChildren(fragment);
 

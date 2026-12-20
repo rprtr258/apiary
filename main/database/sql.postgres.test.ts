@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect} from "bun:test";
 import {parsePlan, columnType, typename, dataTypeColumnType, quoteIdent, dsnOf} from "./sql.postgres.ts";
 import {parse, ConnectionOptions} from "pg-connection-string";
@@ -133,9 +134,9 @@ describe("parsePostgresPlan", () => {
   });
 
   test("splits scan qualifiers into fields", () => {
-    const plan = parsePlan(
+    const plan = requireNonNull(parsePlan(
       "Index Scan using idx_resource_order_active on resource_order ro  (cost=0.43..8.45 rows=1 width=8) (actual time=0.024..0.025 rows=1 loops=1)",
-    )!;
+    ));
     expect(plan.root.title).toBe("Index Scan");
     expect(plan.root.kind).toBe("index");
     expect(plan.root.table).toBe("resource_order");
@@ -144,9 +145,9 @@ describe("parsePostgresPlan", () => {
   });
 
   test("bitmap index scan points at an index, not a table", () => {
-    const plan = parsePlan(
+    const plan = requireNonNull(parsePlan(
       "Bitmap Index Scan on idx_t_a  (cost=0.00..12.25 rows=300 width=0) (actual time=0.030..0.030 rows=300 loops=1)",
-    )!;
+    ));
     expect(plan.root.title).toBe("Bitmap Index Scan");
     expect(plan.root.kind).toBe("index");
     expect(plan.root.index).toBe("idx_t_a");
@@ -154,7 +155,7 @@ describe("parsePostgresPlan", () => {
   });
 
   test("keeps titles without qualifiers intact", () => {
-    const plan = parsePlan("Sort  (cost=38.97..39.02 rows=20 width=12) (actual time=0.155..0.155 rows=5 loops=1)")!;
+    const plan = requireNonNull(parsePlan("Sort  (cost=38.97..39.02 rows=20 width=12) (actual time=0.155..0.155 rows=5 loops=1)"));
     expect(plan.root.title).toBe("Sort");
     expect(plan.root.kind).toBe("sort");
     expect(plan.root.table).toBeUndefined();

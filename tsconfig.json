@@ -12,7 +12,7 @@
     "target": "ESNext",
     "module": "preserve",
     "moduleDetection": "force",
-    "allowJs": true, // TODO: false
+    "allowJs": false,
     "types": ["bun"],
 
     // Bundler mode

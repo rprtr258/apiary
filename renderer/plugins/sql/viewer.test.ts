@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect, mock} from "bun:test";
 import * as t from "@/types.ts";
 import {Result, ok, err} from "@/result.ts";
@@ -106,7 +107,7 @@ describe("RequestSQL", () => {
     });
     component.loaded({...mockRequest, kind: t.Kind.SQL, database: "sqlite"});
 
-    const tabButton = (name: string) => [...el.querySelectorAll("button")].find(b => b.textContent === name)!;
+    const tabButton = (name: string) => requireNonNull([...el.querySelectorAll("button")].find(b => b.textContent === name));
     expect(tabButton("Plan")).toBeDefined();
     expect(tabButton("Plan (raw)")).toBeDefined();
 
@@ -117,7 +118,7 @@ describe("RequestSQL", () => {
     // The diagram draws the parsed tree into its SVG node group.
     const nodes = el.querySelector("#plan-nodes");
     expect(nodes).not.toBeNull();
-    expect(nodes!.textContent).toContain("Seq Scan on users");
+    expect(requireNonNull(nodes).textContent).toContain("Seq Scan on users");
 
     // The raw tab shows the backend text without refetching.
     tabButton("Plan (raw)").click();
@@ -144,7 +145,7 @@ describe("RequestSQL", () => {
     });
     component.loaded({...mockRequest, kind: t.Kind.SQL, database: "sqlite"});
 
-    const tabButton = (name: string) => [...el.querySelectorAll("button")].find(b => b.textContent === name)!;
+    const tabButton = (name: string) => requireNonNull([...el.querySelectorAll("button")].find(b => b.textContent === name));
     tabButton("Plan").click();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(el.querySelector("#plan-nodes")).toBeNull();
@@ -162,7 +163,7 @@ describe("RequestSQL", () => {
     });
     component.loaded({...mockRequest, kind: t.Kind.SQL, database: "sqlite"});
 
-    const tabButton = (name: string) => [...el.querySelectorAll("button")].find(b => b.textContent === name)!;
+    const tabButton = (name: string) => requireNonNull([...el.querySelectorAll("button")].find(b => b.textContent === name));
     tabButton("Plan").click();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(explainCalls).toEqual(["test-id"]);

@@ -17,13 +17,11 @@ declare const globalThis: {
   Element: typeof window.Element,
 };
 
-const window = new Window();
-patchWindow(window);
-globalThis.window = window;
 // happy-dom defaults to "about:blank", which breaks @apidevtools/json-schema-ref-parser's
 // URL resolution (cwd() checks window.location.href before process.cwd()).
-// Set a valid HTTP URL so relative URL resolution works.
-window.location.href = "http://localhost/"; // TODO: remove this parasha
+const window = new Window({url: "http://localhost/"});
+patchWindow(window);
+globalThis.window = window;
 globalThis.document = window.document;
 globalThis.localStorage = window.localStorage;
 globalThis.MutationObserver = window.MutationObserver;

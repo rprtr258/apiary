@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import mysql, {Connection, ResultSetHeader} from "mysql2/promise.js";
 import {createClientPool} from "./connection_pool.ts";
 import * as t from "@/types.ts";
@@ -192,7 +193,7 @@ ORDER BY ordinal_position`}, [tableName]);
     const pkColumns = conResult.rows.map(r => String(r[0]));
     if (pkColumns.length > 0)
       constraints.push({name: "PRIMARY KEY", type: "PRIMARY KEY", definition: "PRIMARY KEY", columns: pkColumns});
-  } catch (_e) {
+  } catch {
     // Constraints query is best-effort
   }
 
@@ -225,7 +226,7 @@ ORDER BY kcu.constraint_name, kcu.ordinal_position`}, [tableName]);
         onDelete: String(r[6]),
       });
     }
-  } catch (_e) {
+  } catch {
     // Foreign keys query is best-effort
   }
 
@@ -315,8 +316,8 @@ function splitTitle(title: string): {label: string, table?: string, index?: stri
   const m = /^(?<head>.+?)\s+on\s+(?<table>\S+)(?:\s+using\s+(?<index>\S+))?(?<cond>\s*\(.*\))?$/.exec(title);
   if (m === null)
     return {label: title};
-  const g: Record<string, string | undefined> = m.groups!;
-  const head = g["head"]!;
+  const g: Record<string, string | undefined> = requireNonNull(m.groups);
+  const head = requireNonNull(g["head"]);
   const {index, table, cond} = g;
   return {label: cond !== undefined ? `${head}${cond}` : head, table, index};
 }

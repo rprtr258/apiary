@@ -1,3 +1,4 @@
+import {requireNonNull} from "@/shared.ts";
 import {m} from "../lib/utils.ts";
 import {css} from "../lib/styles.ts";
 import {inputBase} from "./input.ts";
@@ -55,7 +56,7 @@ export function NSelect<T>(props: {
       // regardless of value - so a false must become undefined (attribute omitted).
       disabled: props.disabled === true ? true : undefined,
       onchange: (e: Event) => {
-        const i = parseInt((e.target! as HTMLSelectElement).value);
+        const i = parseInt((requireNonNull(e.target) as HTMLSelectElement).value);
         el_opts[i].selected = true;
         const value = props.options[i]?.value;
         if (value === undefined) {
