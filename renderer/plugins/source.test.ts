@@ -38,7 +38,7 @@ function item(overrides: Partial<Item> & {key: string, label?: string}): Item {
 
 describe("virtual key codec", () => {
   test("round-trips segments containing \":\" and \"/\" (HTTP endpoint keys)", () => {
-    const segments = ["GET ", "user", ":id"];
+    const segments = ["Pet", "GET /pet/:id"];
     const key = composeVirtualKey("HTTPSource", "src1", segments);
     const parsed = parseVirtualKey(key);
     expect(parsed.unwrap()).toEqual({kind: "HTTPSource", sourceID: "src1", segments});
@@ -103,41 +103,41 @@ describe("sourceTree materialization", () => {
     }]);
   });
 
-  test("nests \"/\"-separated item keys into folder chains", () => {
+  test("keeps \"/\"-containing keys whole; leaves render before folders, each label-sorted", () => {
     const root: Item = {
       key: "", label: "",
       children: () => [
+        item({key: "Zeta", label: "Zeta", children: () => [item({key: "z1", label: "z1"})]}),
         item({key: "GET /health", label: "/health/"}),
+        item({key: "Alpha", label: "Alpha", children: () => []}),
         item({key: "GET /users/:id", label: "/users/:id/"}),
       ],
     };
-    const options = sourceTree("id1", "HTTPSource", root, new Set([
-      "id1",
-      "virtual:HTTPSource:id1:GET ",
-      "virtual:HTTPSource:id1:GET :users",
-    ]));
-    expect(options).toEqual([{
-      label: "GET ",
-      key: "virtual:HTTPSource:id1:GET ",
-      draggable: false,
-      children: [
-        {
-          key: "virtual:HTTPSource:id1:GET :health",
-          label: "/health/",
-          draggable: false,
-        },
-        {
-          key: "virtual:HTTPSource:id1:GET :users",
-          label: "users",
-          draggable: false,
-          children: [{
-            key: "virtual:HTTPSource:id1:GET :users:\\:id",
-            label: "/users/:id/",
-            draggable: false,
-          }],
-        },
-      ],
-    }]);
+    const options = sourceTree("id1", "HTTPSource", root, new Set(["id1"]));
+    expect(options).toEqual([
+      {
+        key: "virtual:HTTPSource:id1:GET /health",
+        label: "/health/",
+        draggable: false,
+      },
+      {
+        key: "virtual:HTTPSource:id1:GET /users/\\:id",
+        label: "/users/:id/",
+        draggable: false,
+      },
+      {
+        key: "virtual:HTTPSource:id1:Alpha",
+        label: "Alpha",
+        draggable: false,
+        children: [],
+      },
+      {
+        key: "virtual:HTTPSource:id1:Zeta",
+        label: "Zeta",
+        draggable: false,
+        children: [],
+      },
+    ]);
   });
 
   test("empty listing shows Loading... while in flight", () => {
@@ -217,13 +217,19 @@ describe("resolveIn", () => {
     expect(opened).toBe(1);
   });
 
-  test("walks \"/\"-nested item keys (HTTP endpoint with :param)", () => {
+  test("walks exact key segments (endpoint leaf, and leaf under a group folder)", () => {
     let opened = 0;
-    const items: Item[] = [item({key: "GET /users/:id", onOpen: () => {
-      opened += 1;
-    }})];
-    resolveIn(items, ["GET ", "users", ":id"]);
-    expect(opened).toBe(1);
+    const items: Item[] = [
+      item({key: "GET /users/:id", onOpen: () => {
+        opened += 1;
+      }}),
+      item({key: "Pet", children: () => [item({key: "POST /pet", onOpen: () => {
+        opened += 10;
+      }})]}),
+    ];
+    resolveIn(items, ["GET /users/:id"]);
+    resolveIn(items, ["Pet", "POST /pet"]);
+    expect(opened).toBe(11);
   });
 
   test("misses resolve silently without firing onOpen", () => {
@@ -234,7 +240,7 @@ describe("resolveIn", () => {
       }}),
       item({key: "Tools", children: () => [item({key: "tool-a"})]}),
     ];
-    resolveIn(items, ["GET ", "users", "nope"]);
+    resolveIn(items, ["GET /users/nope"]);
     resolveIn(items, ["Tools", "tool-a", "deeper"]);
     resolveIn(items, ["missing"]);
     resolveIn(items, []);

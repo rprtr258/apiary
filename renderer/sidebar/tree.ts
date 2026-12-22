@@ -175,7 +175,11 @@ export function createTreeView(): {el: HTMLElement} {
             color: option.tag.color,
             background: option.tag.background,
             style: {
-              minWidth: "2em",
+              // border-box so the padding sits inside the width; min sized to
+              // the widest method label (OPTIONS) so all method badges render
+              // at one width and row labels align
+              minWidth: "5em",
+              boxSizing: "border-box",
               justifyContent: "center",
               display: "flex",
               alignItems: "center",

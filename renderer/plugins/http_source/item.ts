@@ -1,6 +1,6 @@
 import * as t from "@/types.ts";
 import {Item, ItemBadge} from "../item.ts";
-import {createSourceCache, listChildren} from "../cache.ts";
+import {createSourceCache, isStale} from "../cache.ts";
 import {api} from "../../api.ts";
 import {store} from "../../store.ts";
 
@@ -32,8 +32,9 @@ const endpointsCache = createSourceCache<t.EndpointInfo>(
   "Could not fetch endpoints",
 );
 
-// Item keys keep the full "<method> <path>" form: their "/"-nesting produces
-// the endpoint folder tree in the sidebar ("GET " > "users" > ":id")
+// Item keys keep the full "<method> <path>" form as pure identity (virtual
+// keys, tab dedup) — the sidebar structure is built explicitly below, never
+// derived from the key
 function endpointKey(endpoint: t.EndpointInfo): string{
   return `${endpoint.method} ${endpoint.path}`;
 }
@@ -59,12 +60,37 @@ function toEndpointNode(id: t.RequestID, endpoint: t.EndpointInfo): Item {
   };
 };
 
+// Sidebar layout: endpoints without a swagger group first as a plain list,
+// then one folder per group; endpoints stay flat everywhere (no method or
+// path-part nesting)
+function toSourceNodes(id: t.RequestID): Item[] {
+  if (isStale(endpointsCache, id))
+    void endpointsCache.fetch(id);
+  const endpoints = endpointsCache.get(id)?.items ?? [];
+  const ungrouped = endpoints.filter(ep => ep.group === undefined).map(ep => toEndpointNode(id, ep));
+  const groups = new Map<string, t.EndpointInfo[]>();
+  for (const ep of endpoints) {
+    if (ep.group === undefined)
+      continue;
+    const bucket = groups.get(ep.group);
+    if (bucket === undefined)
+      groups.set(ep.group, [ep]);
+    else
+      bucket.push(ep);
+  }
+  return [...ungrouped, ...[...groups.entries()].map(([name, eps]) => ({
+    key: name,
+    label: name,
+    children: () => eps.map(ep => toEndpointNode(id, ep)),
+  }))];
+}
+
 export function root(id: t.RequestID): Item {
   return {
     key: "",
     label: "",
     badge: {label: "HTTP*", color: "var(--green)"},
-    children: () => listChildren(endpointsCache, id, ep => toEndpointNode(id, ep)),
+    children: () => toSourceNodes(id),
     loading: () => endpointsCache.get(id)?.loading ?? false,
     refresh: () => endpointsCache.fetch(id),
   };

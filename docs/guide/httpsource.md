@@ -35,10 +35,10 @@ Apiary will:
 ### Tree View
 
 The HTTPSource appears as an expandable tree:
-- **Servers**: Available server URLs
-- **Paths**: API endpoints grouped by path
-- **Operations**: HTTP methods (GET, POST, etc.)
-- **Tags**: Endpoints grouped by tags
+- **Swagger groups**: endpoints carrying an OpenAPI tag, one folder per group (first tag of the operation, as in Swagger UI)
+- **Ungrouped endpoints**: endpoints without a tag, listed first as a plain list
+
+Endpoints render flat everywhere — methods and path parts do not build folders.
 
 ### Endpoint Details
 

@@ -12,7 +12,7 @@ export type ItemBadge = {
 // its children under the source request row. Factories must be pure — they
 // only build closures; all effects belong in the thunks below.
 export type Item = {
-  key: string, // identity; keys containing "/" are nested into folder chains
+  key: string, // pure identity, never parsed for structure; folders are explicit via children
   label: string,
   badge?: ItemBadge,
   onOpen?(): void, // click action; closure captures (sourceID, item data, itemKey)

@@ -54,6 +54,7 @@ export async function parseSpec(specData: OpenAPI.Document): Promise<EndpointInf
         path,
         method: method.toUpperCase(),
         summary: operation.summary ?? operation.description ?? "",
+        group: op.tags?.[0],
         parameters: extractParameters(operation),
         requestBody: op.requestBody !== undefined ? extractRequestBody(op.requestBody) : undefined,
         responses: extractResponses(op.responses),

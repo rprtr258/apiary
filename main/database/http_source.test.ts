@@ -19,14 +19,23 @@ describe("parseSpec", () => {
     expect(endpoints.length).toBe(20);
     const postPet = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/pet"));
     expect(postPet.summary).toBe("Add a new pet to the store");
+    expect(postPet.group).toBe("pet");
     const getPet = requireNonNull(endpoints.find(e => e.method === "GET" && e.path === "/pet/{petId}"));
     expect(getPet.summary).toBe("Find pet by ID");
+    expect(getPet.group).toBe("pet");
   });
 
   test("parses OpenAPI v3 endpoints", async () => {
     const endpoints = await parseSpec(petstoreV3);
     expect(endpoints.length).toBe(19);
-    expect(endpoints.some(e => e.method === "POST" && e.path === "/pet")).toBe(true);
+    const postPet = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/pet"));
+    expect(postPet.group).toBe("pet");
+  });
+
+  test("leaves untagged endpoints without a group", async () => {
+    const endpoints = await parseSpec(testapiV2);
+    expect(endpoints.length).toBeGreaterThan(0);
+    expect(endpoints.every(e => e.group === undefined)).toBe(true);
   });
 
   test("extracts parameters from v3 endpoints", async () => {

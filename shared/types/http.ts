@@ -152,6 +152,9 @@ export type EndpointInfo = {
   path: string,
   method: string,
   summary: string,
+  // Swagger group of the endpoint: the operation's first OpenAPI tag (what
+  // Swagger UI groups by); undefined for untagged endpoints
+  group?: string,
   parameters: ParameterInfo[],
   requestBody?: RequestBodyInfo,
   responses: Record<string, ResponseInfo>,

@@ -43,38 +43,19 @@ function materializeNode(id: t.RequestID, kind: string, path: string[], item: It
   };
 }
 
-// Project a materialized item level into tree options, nesting items whose
-// keys contain "/" into virtual folder chains (e.g. "GET /users/:id" becomes
-// folders "GET " > "users" with a leaf ":id") exactly like request id paths
-// nest into directories.
+// Project a materialized item level into tree options. Keys are pure identity
+// (never parsed for structure — folders are explicit via children): items
+// without children render first as a flat label-sorted list, folders follow,
+// also label-sorted. HTTPSource leans on this ordering to keep ungrouped
+// endpoints above the swagger-group folders.
 function nestItems(id: t.RequestID, kind: string, path: string[], items: Item[], expanded: ReadonlySet<string>): TreeOption[] {
-  const groups = new Map<string, Item[]>();
-  const leaves: Item[] = [];
+  const leaves: TreeOption[] = [];
+  const folders: TreeOption[] = [];
   for (const item of items) {
-    const idx = item.key.indexOf("/");
-    if (idx === -1)
-      leaves.push(item);
-    else {
-      const head = item.key.slice(0, idx);
-      const rest = {...item, key: item.key.slice(idx + 1)};
-      const group = groups.get(head);
-      if (group === undefined)
-        groups.set(head, [rest]);
-      else
-        group.push(rest);
-    }
+    const option = materializeNode(id, kind, [...path, item.key], item, expanded);
+    (item.children === undefined ? leaves : folders).push(option);
   }
-  return [
-    ...leaves.map(item => materializeNode(id, kind, [...path, item.key], item, expanded)),
-    ...groups.entries().map(([segment, group]) => {
-      const folder: Item = {
-        key: segment,
-        label: segment,
-        children: () => group,
-      };
-      return materializeNode(id, kind, [...path, segment], folder, expanded);
-    }),
-  ].sort(byLabel);
+  return [...leaves.sort(byLabel), ...folders.sort(byLabel)];
 }
 
 // Children of a source request row: lazily materialized from the plugin's
@@ -89,29 +70,21 @@ export function sourceTree(id: t.RequestID, kind: string, root: Item, expanded: 
 }
 
 // Click resolution for virtual items: walk items level by level, matching
-// segments against item keys (descending into "/"-prefix groups the same way
-// nestItems builds folders, and into structural folders via their children
-// thunks), then fire the leaf's onOpen. Unmatched paths are no-ops.
+// segments against item keys exactly (descending into folders via their
+// children thunks), then fire the leaf's onOpen. Unmatched paths are no-ops.
 export function resolveIn(items: Item[], segments: string[]): void {
   if (segments.length === 0)
     return;
   const [head, ...rest] = segments;
   const exact = items.find(item => item.key === head);
-  if (exact !== undefined) {
-    if (rest.length === 0) {
-      exact.onOpen?.();
-      return;
-    }
-    if (exact.children !== undefined)
-      resolveIn(exact.children(), rest);
+  if (exact === undefined)
+    return;
+  if (rest.length === 0) {
+    exact.onOpen?.();
     return;
   }
-  const prefix = `${head}/`;
-  const group = items
-    .filter(item => item.key.startsWith(prefix))
-    .map(item => ({...item, key: item.key.slice(prefix.length)}));
-  if (group.length > 0)
-    resolveIn(group, rest);
+  if (exact.children !== undefined)
+    resolveIn(exact.children(), rest);
 }
 
 // Facade over the per-kind source items: the single seam the sidebar (tree,
