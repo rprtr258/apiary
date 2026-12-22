@@ -1,6 +1,7 @@
 import * as t from "@/types.ts";
 import {HistoryEntry, Method as Methods, HTTPCodes} from "@/types.ts";
-import {m, setDisplay, Signal, signal} from "../lib/utils.ts";
+import {generateExampleValue} from "@/example.ts";
+import {m, setDisplay, DOMNode, Signal, signal} from "../lib/utils.ts";
 import notification from "../lib/notification.ts";
 import NButton from "./button.ts";
 import {NSelect} from "./input_select.ts";
@@ -10,9 +11,21 @@ import {NTag, NTable, NEmpty, tagColors} from "./dataview.ts";
 import EditorJSON from "./EditorJSON.ts";
 import {JSONSchema7} from "json-schema";
 import ViewJSON from "./ViewJSON.ts";
-import ParamsList from "./ParamsList.ts";
+import ParamsList, {KVRow} from "./ParamsList.ts";
 
 type Request = t.HTTPRequest;
+
+// Endpoint mode URL: base address + spec path with path parameter rows
+// substituted into their {name} placeholders + query string from the query
+// parameter rows. Values interpolate as-is, without URL-encoding.
+function composeEndpointUrl(baseUrl: string, path: string, pathRows: KVRow[], queryRows: KVRow[]): string {
+  const base = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
+  const relPath = path.startsWith("/") ? path : `/${path}`;
+  const values = new Map(pathRows.map(({key, value}): [string, string] => [key, value]));
+  const urlPath = relPath.replace(/\{([^{}]+)\}/g, (placeholder, name: string) => values.get(name) ?? placeholder);
+  const query = queryRows.filter(({key, enabled}) => (enabled ?? true) && key !== "").map(({key, value}) => `${key}=${value}`).join("&");
+  return `${base}${urlPath}${query === "" ? "" : `?${query}`}`;
+}
 
 // function responseBodyLanguage(contentType: string): string {
 //   for (const [key, value] of Object.entries({
@@ -54,6 +67,7 @@ export default function HTTPRequestView(
     initialRequest,
     showRequest = signal(true),
     schema,
+    endpoint,
     on: {
       send: onSend,
       update: onUpdate = async () => {},
@@ -62,6 +76,12 @@ export default function HTTPRequestView(
     initialRequest: t.HTTPRequest,
     showRequest?: Signal<boolean>,
     schema?: JSONSchema7,
+    endpoint?: {
+      baseUrl: string,
+      path: string,
+      pathParams: t.ParameterInfo[],
+      queryParams: t.ParameterInfo[],
+    },
     on: {
       send: (request: t.HTTPRequest) => Promise<void>,
       update?: (request: t.HTTPRequest) => Promise<void>,
@@ -94,6 +114,26 @@ export default function HTTPRequestView(
     }).catch(() => {
       el_send.disabled = false;
     });
+  };
+
+  // HTTPRequest has no parameter fields; endpoint parameter rows live here
+  // and recompose the URL on edit.
+  const toParamRows = (params: t.ParameterInfo[]): KVRow[] =>
+    params.map(p => {
+      const value = generateExampleValue(p.schema);
+      return {key: p.name, value: typeof value === "string" ? value : JSON.stringify(value), enabled: true};
+    });
+  const pathRows: KVRow[] = endpoint === undefined ? [] : toParamRows(endpoint.pathParams);
+  const queryRows: KVRow[] = endpoint === undefined ? [] : toParamRows(endpoint.queryParams);
+
+  let el_url_input: HTMLInputElement | null = null;
+
+  const recomposeUrl = (): void => {
+    if (endpoint === undefined || el_url_input === null)
+      return;
+    const url = composeEndpointUrl(endpoint.baseUrl, endpoint.path, pathRows, queryRows);
+    el_url_input.value = url;
+    updateRequest({url});
   };
 
   const el_response = NEmpty({description: "Send request to see the response."});
@@ -167,6 +207,18 @@ export default function HTTPRequestView(
       const request = r.request;
       currentRequest = request;
 
+      const urlInput = NInput({
+        placeholder: "URL",
+        value: request.url,
+        disabled: endpoint !== undefined,
+        on: {update: (url: string) => updateRequest({url})},
+      });
+      if (endpoint !== undefined) {
+        currentRequest.url = composeEndpointUrl(endpoint.baseUrl, endpoint.path, pathRows, queryRows);
+        el_url_input = urlInput.el;
+        el_url_input.value = currentRequest.url;
+      }
+
       const el_input_group = NInputGroup(
         {style: {
           display: "grid",
@@ -175,45 +227,74 @@ export default function HTTPRequestView(
         NSelect({
           options: Object.keys(Methods).map(method => ({label: method, value: method})),
           placeholder: request.method,
+          disabled: endpoint !== undefined,
           on: {update: (method: string) => updateRequest({method})},
         }).el,
-        NInput({
-          placeholder: "URL",
-          value: request.url,
-          on: {update: (url: string) => updateRequest({url})},
-        }).el,
+        urlInput.el,
         el_send.el,
       );
 
-      const {el: el_editor_body, destroy} = EditorJSON({
-        class: "h100",
-        value: request.body,
-        schema: schema,
-        on: {update: (body: string) => updateRequest({body})},
+      let el_editor_body: HTMLElement | null = null;
+      if (endpoint === undefined || request.method !== "GET") {
+        const editor = EditorJSON({
+          class: "h100",
+          value: request.body,
+          schema: schema,
+          on: {update: (body: string) => updateRequest({body})},
+        });
+        el_editor_body = editor.el;
+        unmounts.push(editor.destroy);
+      }
+
+      const requestTabs: {name: DOMNode, class?: string, style?: Partial<CSSStyleDeclaration>, elem: DOMNode}[] = [];
+      if (el_editor_body !== null)
+        requestTabs.push({name: "Body", class: "h100", elem: el_editor_body});
+      if (endpoint !== undefined && endpoint.queryParams.length > 0)
+        requestTabs.push({
+          name: "Query",
+          style: {
+            display: "flex",
+            flexDirection: "column",
+            flexGrow: "1",
+          },
+          elem: ParamsList({
+            value: queryRows,
+            fixed: true,
+            checkboxes: true,
+            on: {update: () => recomposeUrl()},
+          }),
+        });
+      if (endpoint !== undefined && endpoint.pathParams.length > 0)
+        requestTabs.push({
+          name: "Path",
+          style: {
+            display: "flex",
+            flexDirection: "column",
+            flexGrow: "1",
+          },
+          elem: ParamsList({
+            value: pathRows,
+            fixed: true,
+            fixedKeys: true,
+            on: {update: () => recomposeUrl()},
+          }),
+        });
+      requestTabs.push({
+        name: "Headers",
+        style: {
+          display: "flex",
+          flexDirection: "column",
+          flexGrow: "1",
+        },
+        elem: ParamsList({
+          value: request.headers,
+          on: {update: (value: t.KV[]): void => updateRequest({headers: value})},
+        }),
       });
-      unmounts.push(destroy);
 
       const el_req_tabs = NTabs({
         class: "h100",
-        tabs: [
-          {
-            name: "Request",
-            class: "h100",
-            elem: el_editor_body,
-          },
-          {
-            name: "Headers",
-            style: {
-              display: "flex",
-              flexDirection: "column",
-              flexGrow: "1",
-            },
-            elem: ParamsList({
-              value: request.headers,
-              on: {update: (value: t.KV[]): void => updateRequest({headers: value})},
-            }),
-          },
-        ],
+        tabs: requestTabs,
       });
 
       const split = NSplit(el_req_tabs, el_response, {direction: "horizontal", style: {minHeight: "0"}});

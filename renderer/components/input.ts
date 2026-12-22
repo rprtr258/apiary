@@ -46,7 +46,9 @@ export function NInput(props: NInputProps) {
     oninput: (e: Event) => props.on?.update((e.target as HTMLInputElement).value),
     onkeydown: props.on?.keydown,
     onblur: props.on?.blur,
-    disabled: props.disabled,
+    // m() maps props to attributes, and in HTML presence of "disabled" disables
+    // the input regardless of the attribute value
+    disabled: props.disabled === true ? true : undefined,
   });
 
   function setStatus(status: "success" | "error" | undefined): void {

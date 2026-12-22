@@ -7,13 +7,33 @@ import {DeleteOutline} from "./icons.ts";
 declare const is_id: unique symbol;
 type ID = number & {[is_id]: true};
 
+// enabled defaults to true: rows without the field (headers, fresh rows) are
+// always on; checkbox rows carry it explicitly.
+export type KVRow = t.KV & {
+  enabled?: boolean,
+};
+
+// kv editor. Free-form by default: rows are added via the empty bottom row,
+// deleted per row, and rows left empty on blur are dropped (headers). fixed
+// renders a caller-defined row set with no add/delete (endpoint query/path
+// parameters); fixedKeys locks the key inputs (path rows must keep the {name}
+// template key their value substitutes); checkboxes adds a per-row enable
+// toggle.
 export default function(props: {
-  value: t.KV[],
+  value: KVRow[],
+  fixed?: boolean,
+  fixedKeys?: boolean,
+  checkboxes?: boolean,
   on: {
-    update: (value: t.KV[]) => void,
+    update: (value: KVRow[]) => void,
   },
 }) {
   const {value} = props;
+  const fixed = props.fixed ?? false;
+  const checkboxes = props.checkboxes ?? false;
+  const keyCol = checkboxes ? "2/3" : "1/2";
+  const valueCol = checkboxes ? "3/4" : "2/3";
+
   const gen_id: () => ID = (() => {
     let internal_id = -1 as ID;
     return (): ID => {
@@ -21,27 +41,43 @@ export default function(props: {
       return internal_id;
     };
   })();
-  const ids = props.value.map(_ => gen_id());
-  const new_el_row = (id: ID, kv: t.KV) => [
+  const ids = value.map(_ => gen_id());
+
+  const el_row_checkbox = (row: KVRow): HTMLElement => {
+    const el = m("input", {
+      type: "checkbox",
+      style: {gridColumn: "1/2", placeSelf: "center"},
+      onchange: (e: Event) => {
+        row.enabled = (e.target as HTMLInputElement).checked;
+        props.on.update(value);
+      },
+    });
+    el.checked = row.enabled ?? true;
+    return el;
+  };
+
+  const new_el_row = (id: ID, row: KVRow) => [
+    ...(checkboxes ? [el_row_checkbox(row)] : []),
     NInput({
       placeholder: "Header",
-      value: kv.key,
+      value: row.key,
+      disabled: props.fixedKeys,
       on: {
         update: v => update_kv(id, "key", v),
-        blur: () => unfocus_kv(id),
+        blur: fixed ? undefined : () => unfocus_kv(id),
       },
-      style: {gridColumn: "1/2"},
+      style: {gridColumn: keyCol},
     }).el,
     NInput({
       placeholder: "Value",
-      value: kv.value,
+      value: row.value,
       on: {
         update: v => update_kv(id, "value", v),
-        blur: () => unfocus_kv(id),
+        blur: fixed ? undefined : () => unfocus_kv(id),
       },
-      style: {gridColumn: "2/3"},
+      style: {gridColumn: valueCol},
     }).el,
-    m("button",
+    ...(fixed ? [] : [m("button",
       {
         style: {
           gridColumn: "3/4",
@@ -57,11 +93,11 @@ export default function(props: {
         component: DeleteOutline,
         color: "var(--err)",
       }),
-    ),
+    )]),
   ];
-  const el_rows = value.map((kv, i) => {
+  const el_rows = value.map((row, i) => {
     const id = ids[i];
-    return new_el_row(id, kv);
+    return new_el_row(id, row);
   });
 
   const add_kv = (k: string, v: string): void => {
@@ -75,19 +111,21 @@ export default function(props: {
       el.insertBefore(el_child, el_empty[0]);
 
     if (k !== "") {
+      const el_input = el_row[0] as HTMLInputElement;
       el_empty[0].value = "";
-      el_row[0].focus();
-      (el_row[0] as HTMLInputElement).selectionStart = el_row[0].value.length;
+      el_input.focus();
+      el_input.selectionStart = el_input.value.length;
     } else {
+      const el_input = el_row[1] as HTMLInputElement;
       el_empty[1].value = "";
-      el_row[1].focus();
-      (el_row[1] as HTMLInputElement).selectionStart = el_row[1].value.length;
+      el_input.focus();
+      el_input.selectionStart = el_input.value.length;
     }
 
     props.on.update(value);
   };
 
-  const el_empty = [
+  const el_empty = fixed ? [] : [
     NInput({
       placeholder: "New Header",
       value: "",
@@ -110,7 +148,7 @@ export default function(props: {
   const el = m("div", {style: {
     padding: "4px 8px",
     "display": "grid",
-    gridTemplateColumns: "48% 48% 4%",
+    gridTemplateColumns: checkboxes ? "4% 46% 50%" : fixed ? "48% 52%" : "48% 48% 4%",
     gridColumnGap: "2px",
     gridRowGap: "3px",
   }}, [...el_rows, el_empty]);

@@ -20,7 +20,17 @@ export default function EndpointViewer(
   const loadEndpointData = async (): Promise<{
     exampleRequest: t.HTTPRequest,
     schema?: JSONSchema7,
+    serverUrl: string,
   }> => {
+    const sourceRes = await api.get(sourceID);
+    if (sourceRes.kind === "err") {
+      throw new Error(`Could not load source: ${sourceRes.value}`);
+    }
+    const source = sourceRes.value.Request;
+    if (source.kind !== t.Kind.HTTPSource) {
+      throw new Error(`Request ${sourceID} is not an HTTP source`);
+    }
+
     const content = endpointInfo.requestBody?.content;
     const schema: JSONSchema7 | undefined =
       content !== undefined && "application/json" in content ?
@@ -35,6 +45,7 @@ export default function EndpointViewer(
     return {
       exampleRequest: exampleRes.value,
       schema,
+      serverUrl: source.serverUrl,
     };
   };
 
@@ -42,11 +53,17 @@ export default function EndpointViewer(
 
   let httpRequestView: HTTPRequestViewResult | null = null;
 
-  loadEndpointData().then(({exampleRequest, schema}) => {
+  loadEndpointData().then(({exampleRequest, schema, serverUrl}) => {
     httpRequestView = HTTPRequestView(el, {
       initialRequest: exampleRequest,
       showRequest: signal(true),
       schema,
+      endpoint: {
+        baseUrl: serverUrl,
+        path: endpointInfo.path,
+        pathParams: endpointInfo.parameters.filter(p => p.in === "path"),
+        queryParams: endpointInfo.parameters.filter(p => p.in === "query"),
+      },
       on: {send: async (request: t.HTTPRequest) => {
         const res = await api.requestPerformVirtualEndpointHTTPSource(sourceID, {method: endpointInfo.method, path: endpointInfo.path}, request);
         if (res.kind === "err")
