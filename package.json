@@ -10,6 +10,7 @@
   "private": true,
   "scripts": {
     "dev": "vite --port 5174",
+    "dev:docs": "cd docs && bun run dev",
     "build": "bun run build:icon && bun scripts/build.ts",
     "build:wasm": "bun scripts/build-wasm.ts",
     "build:icon": "bun scripts/build-icon.ts",
