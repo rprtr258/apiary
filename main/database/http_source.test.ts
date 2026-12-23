@@ -1,7 +1,7 @@
 import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect} from "bun:test";
 import {OpenAPI} from "openapi-types";
-import {JSONSchema} from "@/types.ts";
+import {AuthConfig, JSONSchema, KV} from "@/types.ts";
 import {parseSpec, generateExampleRequest} from "./http_source.ts";
 import petstoreV2_ from "./petstore-openapi.v2.json" with {type: "json"};
 import petstoreV3_ from "./petstore-openapi.v3.json" with {type: "json"};
@@ -76,6 +76,31 @@ describe("parseSpec", () => {
 });
 
 describe("generateExampleRequest", () => {
+  test.each([
+    [{type: "none"}, []],
+    [{type: "oauth", token: "access"}, [{key: "Authorization", value: "Bearer access"}]],
+    [{type: "bearer", token: "secret"}, [{key: "Authorization", value: "Bearer secret"}]],
+    [{type: "basic", username: "a", password: "b"}, [{key: "Authorization", value: "Basic YTpi"}]],
+    [{type: "apikey", key: "X-Key", value: "abc"}, [{key: "X-Key", value: "abc"}]],
+  ] as [AuthConfig, KV[]][])("includes configured auth %j in the request headers", (auth, expected) => {
+    const endpoint = {method: "GET", path: "/", summary: "", parameters: [], responses: {}};
+    expect(generateExampleRequest(endpoint, "", auth).headers).toEqual([
+      ...expected,
+      {key: "Content-Type", value: "application/json"},
+    ]);
+  });
+
+  test("configured credentials take precedence over example header parameters", () => {
+    const endpoint = {
+      method: "GET", path: "/", summary: "", responses: {},
+      parameters: ["authorization", "X-Other"].map(name => ({
+        name, in: "header", required: true, description: "", schema: {type: "string" as const, example: "placeholder"},
+      })),
+    };
+    const example = generateExampleRequest(endpoint, "", {type: "oauth", token: "access"});
+    expect(example.headers.map(h => h.key)).toEqual(["Authorization", "X-Other", "Content-Type"]);
+  });
+
   test("generates example for v3 POST endpoint", async () => {
     const endpoints = await parseSpec(petstoreV3);
     const endpoint = requireNonNull(endpoints.find(e => e.method === "POST"));

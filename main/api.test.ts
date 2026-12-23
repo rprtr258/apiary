@@ -88,7 +88,7 @@ describe("Duplicate", () => {
   });
 });
 
-describe("HTTPSource.GenerateExampleRequest", () => {
+describe("HTTPSource", () => {
   beforeEach(() => {
     files["db.json"] = Buffer.from(JSON.stringify({
       ...db_seed,
@@ -102,7 +102,7 @@ describe("HTTPSource.GenerateExampleRequest", () => {
             info: {title: "t", version: "0"},
             paths: {"/pets": {get: {responses: {}}}},
           }),
-          auth: {type: "none"},
+          auth: {type: "oauth", token: "secret"},
         },
       },
     }));
@@ -127,6 +127,7 @@ describe("HTTPSource.GenerateExampleRequest", () => {
     const example = await HTTPSource.GenerateExampleRequest("src", {method: "GET", path: "/pets"});
     expect(example.method).toBe("GET");
     expect(example.url).toBe("https://api.example.com/pets");
+    expect(example.headers).toContainEqual({key: "Authorization", value: "Bearer secret"});
   });
 });
 
