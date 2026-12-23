@@ -42,6 +42,7 @@ function AuthFields(auth: t.AuthConfig, onUpdate: (patch: Partial<t.AuthConfig>)
     );
     break;
   case "bearer":
+  case "oauth":
     fields.push(
       m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}).el,
     );
@@ -50,11 +51,6 @@ function AuthFields(auth: t.AuthConfig, onUpdate: (patch: Partial<t.AuthConfig>)
     fields.push(
       m("label", {}, "Key Name"), NInput({value: auth.key, on: {update: (v: string) => onUpdate({key: v})}}).el,
       m("label", {}, "Key Value"), NInput({value: auth.value, on: {update: (v: string) => onUpdate({value: v})}}).el,
-    );
-    break;
-  case "oauth":
-    fields.push(
-      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}).el, // placeholder // TODO: implement
     );
     break;
   }

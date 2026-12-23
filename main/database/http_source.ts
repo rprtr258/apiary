@@ -74,31 +74,31 @@ export function generateExampleRequest(
   serverURL: string,
   auth: AuthConfig,
 ): HTTPRequest {
-  const authHeaders: KV[] = [];
+  const headers: KV[] = [];
   switch (auth.type) {
   case "none":
     break;
   case "basic":
-    const {username, password} = auth;
+    const {username = "", password = ""} = auth;
     const authHeader = `Basic ${btoa(`${username}:${password}`)}`;
-    authHeaders.push({key: "Authorization", value: authHeader});
+    headers.push({key: "Authorization", value: authHeader});
     break;
   case "bearer":
-    const {token} = auth;
-    authHeaders.push({key: "Authorization", value: `Bearer ${token}`});
+  case "oauth":
+    const {token = ""} = auth;
+    if (token !== "")
+      headers.push({key: "Authorization", value: `Bearer ${token}`});
     break;
   case "apikey":
-    const {key, value} = auth;
-    authHeaders.push({key, value});
-    break;
-  case "oauth":
-    // TODO: implement
+    const {key = "", value = ""} = auth;
+    if (key !== "")
+      headers.push({key, value});
     break;
   }
 
-  const headers: KV[] = [];
+  const authKey = headers[0]?.key.toLowerCase();
   for (const param of endpoint.parameters) {
-    if (param.in === "header") {
+    if (param.in === "header" && param.name.toLowerCase() !== authKey) {
       headers.push({key: param.name, value: JSON.stringify(generateExampleValue(param.schema))});
     }
   }
