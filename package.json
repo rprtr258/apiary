@@ -1,6 +1,6 @@
 {
   "name": "apiary",
-  "version": "0.0.8",
+  "version": "0.0.16",
   "main": "dist-electron/main.js",
   "type": "module",
   "author": {
@@ -57,7 +57,7 @@
     "codemirror-json-schema": "^0.8.1",
     "diff": "^9.0.0",
     "github-markdown-css": "^5.9.0",
-    "jq-wasm": "^1.1.0-jq-1.8.1",
+    "jq-wasm": "^3.0.0-jq-1.8.2",
     "marked": "^18.3.0",
     "mysql2": "^3.24.6",
     "nanoid": "^5.1.16",
