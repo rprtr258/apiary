@@ -7,11 +7,12 @@ import {none, Option, some} from "@/option.ts";
 import {generateExampleFromSchema} from "@/example.ts";
 import {api} from "../../api.ts";
 import {m} from "../../lib/utils.ts";
+import {css} from "../../lib/styles.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
 import ViewJSON from "../../components/ViewJSON.ts";
 import NButton from "../../components/button.ts";
 import {NInputGroup} from "../../components/input.ts";
-import {Modal, NSplit} from "../../components/layout.ts";
+import {Modal, NSplit, NTabs} from "../../components/layout.ts";
 import {Container} from "../../layout/manager.ts";
 import {NIcon} from "../../components/dataview.ts";
 import {QuestionCircleOutlined} from "../../components/icons.ts";
@@ -117,12 +118,57 @@ function promptCompletions(sourceID: string, prompt: t.MCPPrompt): CompletionSou
   };
 }
 
+const contentStyle = css({
+  overflow: "auto", height: "100%", boxSizing: "border-box", padding: "12px", overflowWrap: "anywhere",
+}, {
+  " > * + *": {borderTop: "1px solid var(--hair)", marginTop: "12px", paddingTop: "12px"},
+  " pre": {whiteSpace: "pre-wrap"},
+  " :is(img, audio)": {display: "block", maxWidth: "100%"},
+  " [role=alert]": {color: "var(--err)"},
+  " small": {display: "block", color: "var(--faint)"},
+});
+
+function media(mimeType: string, data: string): HTMLElement {
+  if (/^image\/[\w.+-]+$/i.test(mimeType))
+    return m("img", {src: `data:${mimeType};base64,${data}`, alt: mimeType});
+  if (/^audio\/[\w.+-]+$/i.test(mimeType))
+    return m("audio", {src: `data:${mimeType};base64,${data}`, controls: true});
+  return m("small", {}, `${mimeType} · See Raw JSON for binary data`);
+}
+
+function contentBlock(block: t.MCPToolResult["content"][number]): HTMLElement {
+  switch (block.type) {
+  case "text":
+    return m("pre", {}, block.text);
+  case "image":
+  case "audio":
+    return media(block.mimeType, block.data);
+  case "resource_link":
+    return m("div", {}, m("strong", {}, block.title ?? block.name), m("small", {}, block.uri), block.description ?? null);
+  case "resource":
+    const {resource} = block;
+    return m("div", {}, m("small", {}, resource.uri), "text" in resource
+      ? m("pre", {}, resource.text)
+      : media(resource.mimeType ?? "application/octet-stream", resource.blob));
+  }
+}
+
+export function toolContent(result: t.MCPToolResult): HTMLElement {
+  const blocks = result.content.map(contentBlock);
+  if (result.structuredContent !== undefined)
+    blocks.push(m("div", {}, m("small", {}, "Structured content"), m("pre", {}, JSON.stringify(result.structuredContent, null, 2))));
+  if (blocks.length === 0)
+    blocks.push(m("small", {}, "No content returned"));
+  if (result.isError === true)
+    blocks.unshift(m("strong", {role: "alert"}, "Tool error"));
+  return m("div", {class: contentStyle}, blocks);
+}
+
 export default function ToolViewer(
   container: Container,
   {sourceID, item}: StateMCPItem,
 ): void {
   const el: HTMLElement = container.element;
-  el.style.overflow = "hidden";
   const unmounts: (() => void)[] = [];
 
   const schema = item.kind === "prompt" ? promptSchema(item) : item.inputSchema;
@@ -137,31 +183,53 @@ export default function ToolViewer(
   });
   unmounts.push(destroy);
 
-  const view = ViewJSON(JSON.stringify({status: "waiting"}, null, 2));
-  unmounts.push(() => view.unmount());
+  const output = m("div", {class: "h100"}, "Waiting for a request");
+  let view: ReturnType<typeof ViewJSON> | undefined;
+  let disposed = false;
+  unmounts.push(() => {
+    disposed = true;
+    view?.unmount();
+  });
+
+  function showJSON(parent: HTMLElement, value: unknown): void {
+    const json = JSON.stringify(value, null, 2);
+    if (view === undefined)
+      view = ViewJSON(json);
+    else
+      view.update(json);
+    parent.replaceChildren(view.el);
+  }
 
   async function send() {
-    const parsed: t.JSONValue = (() => {
-      const raw = args.trim();
-      if (raw === "")
-        return null;
-
-      try {
-        return JSON.parse(raw) as t.JSONValue;
-      } catch (e) {
-        view.update(JSON.stringify({error: e instanceof Error ? e.message : String(e)}, null, 2));
-      }
-      return null;
-    })();
-    view.update(JSON.stringify({status: "calling"}, null, 2));
-    const res = item.kind === "prompt"
-      ? await api.mcpCallPrompt(sourceID, item.name, parsed)
-      : await api.mcpCallTool(sourceID, item.name, parsed);
-    if (res.kind === "err") {
-      view.update(JSON.stringify({error: String(res.value)}, null, 2));
+    let parsed: t.JSONValue;
+    try {
+      parsed = args.trim() === "" ? {} : JSON.parse(args) as t.JSONValue;
+    } catch (e) {
+      output.replaceChildren(m("div", {role: "alert"}, String(e)));
       return;
     }
-    view.update(JSON.stringify(res.value, null, 2));
+    output.replaceChildren("Calling…");
+    if (item.kind === "prompt") {
+      const res = await api.mcpCallPrompt(sourceID, item.name, parsed);
+      if (!disposed)
+        showJSON(output, res.kind === "ok" ? res.value : {error: res.value});
+      return;
+    }
+    const res = await api.mcpCallTool(sourceID, item.name, parsed);
+    if (disposed)
+      return;
+    if (res.kind === "err") {
+      output.replaceChildren(m("div", {role: "alert"}, res.value));
+      return;
+    }
+    const raw = m("div", {class: "h100"});
+    output.replaceChildren(NTabs({tabs: [
+      {name: "Content", elem: toolContent(res.value)},
+      {name: "Raw JSON", elem: raw, onSelect: () => {
+        if (!raw.hasChildNodes())
+          showJSON(raw, res.value);
+      }},
+    ]}));
   };
 
   const sendButton = NButton({
@@ -200,7 +268,7 @@ export default function ToolViewer(
     sendButton.el,
   );
 
-  const split = NSplit(editor, view.el, {
+  const split = NSplit(editor, output, {
     direction: "horizontal",
     sizes: ["1fr", "1fr"],
   });

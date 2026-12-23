@@ -374,7 +374,7 @@ export const MCP = {
     return await mcp.readResource(req.Data, uri);
   },
 
-  async CallTool(id: t.RequestID, toolName: string, args: t.JSONValue): Promise<unknown> {
+  async CallTool(id: t.RequestID, toolName: string, args: t.JSONValue): Promise<t.MCPToolResult> {
     const req = await getOfKind(id, t.Kind.MCP);
     return await mcp.callTool(req.Data, toolName, args);
   },
