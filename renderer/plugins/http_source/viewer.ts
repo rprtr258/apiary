@@ -1,6 +1,7 @@
 import * as t from "@/types.ts";
 import {m} from "../../lib/utils.ts";
-import {api} from "../../api.ts";
+import {changed, isStale} from "../cache.ts";
+import {endpointsCache} from "./item.ts";
 import {NEmpty, StatusLabel} from "../../components/dataview.ts";
 import {NSelect} from "../../components/input_select.ts";
 import {NInput, NInputGroup} from "../../components/input.ts";
@@ -76,19 +77,28 @@ export default function(
       const request = r as Request;
       const statusLabel = StatusLabel();
 
-      const updateConnectionStatus = async (): Promise<void> => {
-        const res = await api.requestTestHTTPSource(requestID);
-        statusLabel.setStatus(res.map_or_else(
-          _ => "Spec loaded successfully!",
-          err => `Spec load failed: ${err}`,
-        ), res.kind === "ok");
-      };
+      if (isStale(endpointsCache, requestID))
+        void endpointsCache.fetch(requestID, {silent: true});
+      unmounts.push(changed.sub(function*() {
+        let last;
+        while (true) {
+          yield;
+          const entry = endpointsCache.get(requestID);
+          if (entry === undefined || entry === last)
+            continue;
+          last = entry;
+          if (entry.loading)
+            statusLabel.setStatus("Loading spec…", true);
+          else if (entry.error !== undefined)
+            statusLabel.setStatus(`Spec load failed: ${entry.error}`, false);
+          else
+            statusLabel.setStatus(`Spec loaded. ${entry.items.length} endpoint${entry.items.length === 1 ? "" : "s"}.`, true);
+        }
+      }()));
 
-      const requestHook = useRequest<Request>({initialRequest: request, on: {update: async newRequest => {
-        await on.update(newRequest);
-        await updateConnectionStatus().catch(() => {});
-      }}});
+      const requestHook = useRequest<Request>({initialRequest: request, on});
       async function update_request(patch: Partial<Request>): Promise<void> {
+        const previous = requestHook.requestSignal.value;
         try {
           await requestHook.update(patch);
         } catch {
@@ -99,10 +109,14 @@ export default function(
           return;
         }
 
-        if (patch.auth !== undefined)
+        if (patch.auth !== undefined && patch.auth.type !== previous.auth.type)
           updateAuthFields();
-        if (patch.specSource !== undefined || patch.specData !== undefined)
-          updateSpecInputUI();
+        if (patch.specSource !== undefined || patch.specData !== undefined) {
+          endpointsCache.invalidate(requestID);
+          void endpointsCache.fetch(requestID, {silent: true});
+          if (patch.specSource !== undefined || previous.specSource === "file")
+            updateSpecInputUI();
+        }
       }
 
       const serverUrlInput = NInput({
@@ -213,7 +227,6 @@ export default function(
       ]);
 
       el.replaceChildren(el_connection_tab);
-      updateConnectionStatus();
     },
     unmount() {
       for (const unmount of unmounts) {
