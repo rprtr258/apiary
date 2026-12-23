@@ -47,8 +47,7 @@ export type Api = {
   HTTPSource: {
     ListEndpoints:          (_1: string                               ) => Promise<t.EndpointInfo[]>,
     GenerateExampleRequest: (_1: string, _2: t.EndpointKey            ) => Promise<t.HTTPRequest>,
-    PerformVirtualEndpoint: (_1: string, _2: t.EndpointKey, _3: t.HTTPRequest) => Promise<t.HistoryEntry>,
-    Test:                   (_1: string                               ) => Promise<void>,
+    PerformVirtualEndpoint: (_1: string, _2: t.HTTPRequest) => Promise<t.HistoryEntry>,
   },
   MCP: {
     ListItems:  (_1: string                             ) => Promise<t.MCPListItems>,

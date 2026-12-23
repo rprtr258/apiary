@@ -1,5 +1,5 @@
 import {requireNonNull} from "@/shared.ts";
-import {describe, test, expect, mock, beforeEach} from "bun:test";
+import {describe, test, expect, mock, beforeEach, spyOn} from "bun:test";
 import * as t from "@/types.ts";
 import {Create, CreateDraft, Delete, DeleteDir, Duplicate, HTTPSource, List, Move, Rename, resolveSQLRequest} from "./api.ts";
 import {load, setDBPath, flushSave} from "./db.ts";
@@ -117,6 +117,22 @@ describe("HTTPSource", () => {
     expect(example.method).toBe("GET");
     expect(example.url).toBe("https://api.example.com/pets");
     expect(example.headers).toContainEqual({key: "Authorization", value: "Bearer secret"});
+  });
+
+  test("sends the edited headers and returns Date timestamps over structured clone", async () => {
+    const example = await HTTPSource.GenerateExampleRequest("src", {method: "GET", path: "/pets"});
+    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(new Response("OK"));
+    try {
+      const request = {...example, headers: []};
+      const entry = structuredClone(await HTTPSource.PerformVirtualEndpoint("src", request));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(new Headers(fetch.mock.calls[0][1]?.headers).has("Authorization")).toBe(false);
+      expect(entry.request).toEqual(request);
+      expect(entry.sent_at).toBeInstanceOf(Date);
+      expect(entry.received_at).toBeInstanceOf(Date);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 });
 
