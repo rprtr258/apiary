@@ -189,7 +189,7 @@ export const api = {
     id: t.RequestID,
     toolName: string,
     args: t.JSONValue,
-  ): Promise<Result<unknown>> {
+  ): Promise<Result<t.MCPToolResult>> {
     return await wrap(() => Api.MCP.CallTool(id, toolName, args), {reqId: id, toolName, args});
   },
 

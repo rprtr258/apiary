@@ -6,7 +6,7 @@ import {Agent} from "undici";
 import {Transport} from "@modelcontextprotocol/sdk/shared/transport.js";
 
 import {createClientPool} from "./connection_pool.ts";
-import {MCPRequest, MCPTool, MCPPrompt, MCPResource, MCPReadResource, JSONSchema, JSONValue, MCPCompleteParams, MCPCompletion} from "@/types.ts";
+import {MCPRequest, MCPTool, MCPToolResult, MCPPrompt, MCPResource, MCPReadResource, JSONSchema, JSONValue, MCPCompleteParams, MCPCompletion} from "@/types.ts";
 
 export const EmptyRequest: MCPRequest = {
   transport: "stdio",
@@ -217,12 +217,14 @@ export async function readResource(req: MCPRequest, uri: string): Promise<MCPRea
   });
 }
 
-export async function callTool(req: MCPRequest, toolName: string, args: JSONValue): Promise<unknown> {
+export async function callTool(req: MCPRequest, toolName: string, args: JSONValue): Promise<MCPToolResult> {
   return await withClient(req, async (client) => {
-    return await client.callTool({ // TODO: is result always is content[] ? render nicely if so
+    // The SDK validates with CallToolResultSchema by default. Its return type
+    // also includes the legacy shape enabled only by passing a different schema.
+    return await client.callTool({
       name: toolName,
       arguments: args as Record<string, unknown> | undefined,
-    });
+    }) as MCPToolResult;
   });
 }
 
