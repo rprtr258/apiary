@@ -59,7 +59,7 @@ export async function parseSpec(specData: OpenAPI.Document): Promise<EndpointInf
         group: op.tags?.[0],
         parameters: parameters.filter(p => p.in !== "body"),
         requestBody: extractRequestBody(op.requestBody) ?? ("swagger" in spec ?
-          extractSwaggerBody(parameters, (operation as OpenAPIV2.OperationObject).consumes ?? spec.consumes) :
+            extractSwaggerBody(parameters, (operation as OpenAPIV2.OperationObject).consumes ?? spec.consumes) :
           undefined),
         responses: extractResponses(op.responses),
       });
