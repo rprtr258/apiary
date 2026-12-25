@@ -20,6 +20,11 @@ describe("parseSpec", () => {
     const postPet = requireNonNull(endpoints.find(e => e.method === "POST" && e.path === "/pet"));
     expect(postPet.summary).toBe("Add a new pet to the store");
     expect(postPet.group).toBe("pet");
+    expect(postPet.parameters).toEqual([]);
+    expect(postPet.requestBody?.required).toBe(true);
+    expect(postPet.requestBody?.content["application/json"].schema).toHaveProperty("properties.name");
+    const example = generateExampleRequest(postPet, "", {type: "none"});
+    expect(JSON.parse(example.body)).toHaveProperty("name");
     const getPet = requireNonNull(endpoints.find(e => e.method === "GET" && e.path === "/pet/{petId}"));
     expect(getPet.summary).toBe("Find pet by ID");
     expect(getPet.group).toBe("pet");

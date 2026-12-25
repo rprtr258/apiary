@@ -50,13 +50,28 @@ export async function parseSpec(specData: OpenAPI.Document): Promise<EndpointInf
 
       const op = operation as OpenAPIV3.OperationObject | OpenAPIV3_1.OperationObject;
 
+      const parameters = extractParameters(operation);
+      let requestBody = op.requestBody !== undefined ? extractRequestBody(op.requestBody) : undefined;
+      if ("swagger" in spec) {
+        const body = parameters.find(p => p.in === "body");
+        if (body !== undefined) {
+          const consumes = (operation as OpenAPIV2.OperationObject).consumes ?? spec.consumes;
+          const types = consumes !== undefined && consumes.length > 0 ? consumes : ["application/json"];
+          requestBody = {
+            description: body.description,
+            required: body.required,
+            content: Object.fromEntries(types.map(type => [type, {schema: body.schema, example: undefined}])),
+          };
+        }
+      }
+
       endpoints.push({
         path,
         method: method.toUpperCase(),
         summary: operation.summary ?? operation.description ?? "",
         group: op.tags?.[0],
-        parameters: extractParameters(operation),
-        requestBody: op.requestBody !== undefined ? extractRequestBody(op.requestBody) : undefined,
+        parameters: parameters.filter(p => p.in !== "body"),
+        requestBody,
         responses: extractResponses(op.responses),
       });
     }
@@ -101,7 +116,7 @@ export function generateExampleRequest(
   headers.push({key: "Content-Type", value: "application/json"});
 
   let body = "";
-  if (endpoint.requestBody !== undefined) {
+  if (endpoint.requestBody !== undefined && "application/json" in endpoint.requestBody.content) {
     const mediaType = endpoint.requestBody.content["application/json"];
     body = JSON.stringify(generateExampleFromSchema(mediaType.schema), null, 2);
   }
