@@ -51,19 +51,6 @@ export async function parseSpec(specData: OpenAPI.Document): Promise<EndpointInf
       const op = operation as OpenAPIV3.OperationObject | OpenAPIV3_1.OperationObject;
 
       const parameters = extractParameters(operation);
-      let requestBody = op.requestBody !== undefined ? extractRequestBody(op.requestBody) : undefined;
-      if ("swagger" in spec) {
-        const body = parameters.find(p => p.in === "body");
-        if (body !== undefined) {
-          const consumes = (operation as OpenAPIV2.OperationObject).consumes ?? spec.consumes;
-          const types = consumes !== undefined && consumes.length > 0 ? consumes : ["application/json"];
-          requestBody = {
-            description: body.description,
-            required: body.required,
-            content: Object.fromEntries(types.map(type => [type, {schema: body.schema, example: undefined}])),
-          };
-        }
-      }
 
       endpoints.push({
         path,
@@ -71,7 +58,9 @@ export async function parseSpec(specData: OpenAPI.Document): Promise<EndpointInf
         summary: operation.summary ?? operation.description ?? "",
         group: op.tags?.[0],
         parameters: parameters.filter(p => p.in !== "body"),
-        requestBody,
+        requestBody: extractRequestBody(op.requestBody) ?? ("swagger" in spec ?
+          extractSwaggerBody(parameters, (operation as OpenAPIV2.OperationObject).consumes ?? spec.consumes) :
+          undefined),
         responses: extractResponses(op.responses),
       });
     }
@@ -151,7 +140,23 @@ function extractParameters(operation: OperationObject): ParameterInfo[] {
   }));
 }
 
-function extractRequestBody(requestBody: RequestBodyObject | ReferenceObject): RequestBodyInfo {
+function extractSwaggerBody(parameters: ParameterInfo[], consumes: string[] | undefined): RequestBodyInfo | undefined {
+  const body = parameters.find(p => p.in === "body");
+  if (body === undefined)
+    return undefined;
+
+  const types = consumes !== undefined && consumes.length > 0 ? consumes : ["application/json"];
+  return {
+    description: body.description,
+    required: body.required,
+    content: Object.fromEntries(types.map(type => [type, {schema: body.schema, example: undefined}])),
+  };
+}
+
+function extractRequestBody(requestBody: RequestBodyObject | ReferenceObject | undefined): RequestBodyInfo | undefined {
+  if (requestBody === undefined)
+    return undefined;
+
   const body = "content" in requestBody ? requestBody : undefined;
   const content: Record<string, MediaTypeInfo> = {};
   if (body?.content !== undefined) {
