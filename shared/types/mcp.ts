@@ -1,4 +1,5 @@
 import {JSONSchema, KV} from "./json.ts";
+import {CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 
 // Connection config only (like HTTPSourceRequest). Discriminated union on "transport".
 export type MCPRequest = {
@@ -17,6 +18,8 @@ export type MCPRequest = {
 };
 
 export type MCPTransport = MCPRequest["transport"];
+
+export type MCPToolResult = CallToolResult;
 
 // A tool subitem. inputSchema reuses JSONSchema from shared/types/shared.ts.
 export type MCPTool = {

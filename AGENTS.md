@@ -145,6 +145,7 @@ numbers.forEach(n => console.log(n));
 - **Draft requests**: drafts of performable kinds (`shared/types.ts` `DraftableKinds`) are real `db.json` records listed in the `drafts` section (title in `Path`, marker = section membership); the tab is the only referent — closing it deletes the record, saving is a `Rename` out of the section. Renderer detection goes through `store.isDraft` / `requestPreview.draft`; tab liveness keys on previews, not the tree.
 - **Electron IPC**: Main process in `main.ts` handles IPC from renderer via `ipcMain.handle()`. Preload script (`preload.ts`) exposes secure API via `contextBridge.exposeInMainWorld`. Renderer communicates through `window.api`.
 - **Data Flow**: User -> Signal -> Store -> IPC (window.api) -> Main Process -> Store -> DOM.
+- **HTTP sources**: The source form and sidebar share the endpoint cache from `renderer/plugins/http_source/item.ts`. Check the spec through `HTTPSource.ListEndpoints`. Send the complete edited request through `HTTPSource.PerformVirtualEndpoint` so removing headers also removes credentials.
 
 ### Architecture Documentation
 

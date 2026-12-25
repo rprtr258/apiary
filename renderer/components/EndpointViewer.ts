@@ -65,7 +65,7 @@ export default function EndpointViewer(
         queryParams: endpointInfo.parameters.filter(p => p.in === "query"),
       },
       on: {send: async (request: t.HTTPRequest) => {
-        const res = await api.requestPerformVirtualEndpointHTTPSource(sourceID, {method: endpointInfo.method, path: endpointInfo.path}, request);
+        const res = await api.requestPerformVirtualEndpointHTTPSource(sourceID, request);
         if (res.kind === "err")
           throw new Error(`Could not perform request: ${res.value}`);
         httpRequestView?.push_history_entry(res.value);

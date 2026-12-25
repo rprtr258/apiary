@@ -27,7 +27,7 @@ function formatEndpointLabel(endpoint: t.EndpointInfo): string {
   return pathWithTrailingSlash;
 }
 
-const endpointsCache = createSourceCache<t.EndpointInfo>(
+export const endpointsCache = createSourceCache<t.EndpointInfo>(
   id => api.requestListEndpointsHTTPSource(id),
   "Could not fetch endpoints",
 );

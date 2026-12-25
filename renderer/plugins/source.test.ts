@@ -1,6 +1,6 @@
 import {describe, test, expect, mock} from "bun:test";
-import {Kind, TableInfo, MCPTool, MCPPrompt, MCPResource, MCPListItems} from "@/types.ts";
-import {ok, Result} from "@/result.ts";
+import {Kind, TableInfo, MCPTool, MCPPrompt, MCPResource, MCPListItems, EndpointInfo} from "@/types.ts";
+import {ok, err, Result} from "@/result.ts";
 import {Item} from "./item.ts";
 
 // Tests below drive the store-backed module chain (source.ts -> store.ts ->
@@ -8,13 +8,19 @@ import {Item} from "./item.ts";
 // at module load, so the api module is replaced with a recording stub before
 // anything under test is imported. Results must be real ok()/err() values:
 // the MCP fetchers call .map on them.
-const apiCalls = {tables: [] as string[], mcp: [] as string[]};
+const apiCalls = {tables: [] as string[], mcp: [] as string[], endpoints: [] as string[]};
 const tableInfo: TableInfo = {name: "users", rowCount: 3, sizeBytes: 128};
 const mcpTool = {kind: "tool", name: "my-tool", description: "", inputSchema: {}} as unknown as MCPTool;
 const mcpPrompt = {kind: "prompt", name: "my-prompt", description: "", arguments: []} as unknown as MCPPrompt;
 const mcpResource = {kind: "resource", uri: "file:///r.txt", name: "my-resource", description: "", mimeType: ""} as unknown as MCPResource;
 mock.module("../api.ts", () => ({
   api: {
+    async requestListEndpointsHTTPSource(id: string): Promise<Result<EndpointInfo[]>> {
+      apiCalls.endpoints.push(id);
+      return apiCalls.endpoints.length === 1
+        ? ok([{method: "GET", path: "/pets", summary: "", parameters: [], responses: {}}])
+        : err("invalid spec");
+    },
     async requestListTablesSQLSource(id: string): Promise<Result<TableInfo[]>> {
       apiCalls.tables.push(id);
       return ok([tableInfo]);
@@ -29,6 +35,7 @@ mock.module("../api.ts", () => ({
 const {changed} = await import("./cache.ts");
 const src = await import("./source.ts");
 const {store} = await import("../store.ts");
+const {default: HTTPSourceViewer} = await import("./http_source/viewer.ts");
 const {composeVirtualKey, parseVirtualKey} = await import("./item.ts");
 const {resolveIn, sourceTree, sourceChildren} = src;
 
@@ -277,6 +284,41 @@ describe("source listing load (row expanded on start)", () => {
   // regression is about. A fresh id per file run keeps every repetition on the
   // fresh-fetch path.
   const freshID = (name: string): string => `${name}-${crypto.randomUUID()}`;
+
+  test("HTTP source status shares the sidebar listing and refreshes only on spec edits", async () => {
+    const id = freshID("test-http-source");
+    seedRequest(id, Kind.HTTPSource);
+    const el = document.createElement("div");
+    const viewer = HTTPSourceViewer(el, {update: async () => {}});
+    const expanded = new Set([id]);
+    try {
+      sourceChildren(id, expanded);
+      viewer.loaded({
+        id, path: id, kind: Kind.HTTPSource, serverUrl: "", specSource: "url",
+        specData: "https://example.com/spec", auth: {type: "oauth", token: "secret"},
+      });
+      await tick();
+      expect(el.textContent).toContain("1 endpoint.");
+      expect(sourceChildren(id, expanded)?.[0].label).toBe("/pets/");
+      const edit = async (placeholder: string): Promise<void> => {
+        const input = el.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
+        if (input === null)
+          throw new Error(`Missing ${placeholder}`);
+        input.value = "https://example.org";
+        input.dispatchEvent(new Event("input"));
+        await tick();
+      };
+      await edit("https://api.example.com");
+      expect(apiCalls.endpoints).toEqual([id]);
+      await edit("Spec URL");
+      expect(el.textContent).toContain("Spec load failed: invalid spec");
+      expect(sourceChildren(id, expanded)?.[0].label).toBe("(None)");
+      expect(apiCalls.endpoints).toEqual([id, id]);
+    } finally {
+      viewer.unmount();
+      delete store.requests[id];
+    }
+  });
 
   test("sql source subitems load when the row is expanded on start", async () => {
     const id = freshID("test-sql-source");

@@ -350,26 +350,11 @@ export const HTTPSource = {
     return http_source.generateExampleRequest(endpoint, sourceRequest.serverUrl, sourceRequest.auth);
   },
 
-  async PerformVirtualEndpoint(id: t.RequestID, key: t.EndpointKey, modifiedRequest?: Partial<t.HTTPRequest>): Promise<Record<string, unknown>> {
-    const finalRequest = await this.GenerateExampleRequest(id, key);
-    if (modifiedRequest !== undefined) {
-      finalRequest.method = modifiedRequest.method ?? finalRequest.method;
-      finalRequest.url = modifiedRequest.url ?? finalRequest.url;
-      finalRequest.body = modifiedRequest.body ?? finalRequest.body;
-      if (modifiedRequest.headers !== undefined && modifiedRequest.headers.length > 0) {
-        finalRequest.headers = modifiedRequest.headers;
-      }
-    }
-
+  async PerformVirtualEndpoint(id: t.RequestID, request: t.HTTPRequest): Promise<t.HistoryEntry> {
+    await getOfKind(id, t.Kind.HTTPSource);
     const sent_at = new Date();
-    const result = await http.send(finalRequest);
-    return historyEntry(t.Kind.HTTP, sent_at, finalRequest, result);
-  },
-
-  async Test(id: t.RequestID): Promise<void> {
-    const sourceRequest = (await getOfKind(id, t.Kind.HTTPSource)).Data;
-    const specData = await http_source.fetchSpec(sourceRequest);
-    void(await http_source.parseSpec(specData)); // TODO: use/return?
+    const result = await http.send(request);
+    return historyEntry(t.Kind.HTTP, sent_at, request, result);
   },
 };
 
@@ -389,7 +374,7 @@ export const MCP = {
     return await mcp.readResource(req.Data, uri);
   },
 
-  async CallTool(id: t.RequestID, toolName: string, args: t.JSONValue): Promise<unknown> {
+  async CallTool(id: t.RequestID, toolName: string, args: t.JSONValue): Promise<t.MCPToolResult> {
     const req = await getOfKind(id, t.Kind.MCP);
     return await mcp.callTool(req.Data, toolName, args);
   },

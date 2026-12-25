@@ -167,19 +167,9 @@ export const api = {
 
   async requestPerformVirtualEndpointHTTPSource(
     sourceID: string,
-    key: t.EndpointKey,
     request: t.HTTPRequest,
   ): Promise<Result<t.HistoryEntry>> {
-    // The Go function expects *t.HTTPRequest (pointer) which can be nil
-    // The TypeScript definition doesn't reflect this, so we need to cast
-    return await wrap(() => Api.HTTPSource.PerformVirtualEndpoint(sourceID, key, request),
-      {sourceID, key, request});
-  },
-
-  async requestTestHTTPSource(
-    id: t.RequestID,
-  ): Promise<Result<void>> {
-    return await wrap(() => Api.HTTPSource.Test(id), {reqId: id});
+    return await wrap(() => Api.HTTPSource.PerformVirtualEndpoint(sourceID, request), {sourceID});
   },
 
   async mcpListItems(
@@ -199,7 +189,7 @@ export const api = {
     id: t.RequestID,
     toolName: string,
     args: t.JSONValue,
-  ): Promise<Result<unknown>> {
+  ): Promise<Result<t.MCPToolResult>> {
     return await wrap(() => Api.MCP.CallTool(id, toolName, args), {reqId: id, toolName, args});
   },
 

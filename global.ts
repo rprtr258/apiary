@@ -47,13 +47,12 @@ export type Api = {
   HTTPSource: {
     ListEndpoints:          (_1: string                               ) => Promise<t.EndpointInfo[]>,
     GenerateExampleRequest: (_1: string, _2: t.EndpointKey            ) => Promise<t.HTTPRequest>,
-    PerformVirtualEndpoint: (_1: string, _2: t.EndpointKey, _3: t.HTTPRequest) => Promise<t.HistoryEntry>,
-    Test:                   (_1: string                               ) => Promise<void>,
+    PerformVirtualEndpoint: (_1: string, _2: t.HTTPRequest) => Promise<t.HistoryEntry>,
   },
   MCP: {
     ListItems:  (_1: string                             ) => Promise<t.MCPListItems>,
     ReadResource: (_1: string, _2: string) => Promise<t.MCPReadResource>,
-    CallTool:   (_1: string, _2: string, _3: t.JSONValue) => Promise<unknown>,
+    CallTool:   (_1: string, _2: string, _3: t.JSONValue) => Promise<t.MCPToolResult>,
     CallPrompt: (_1: string, _2: string, _3: t.JSONValue) => Promise<unknown>,
     Complete:   (_1: string, _2: t.MCPCompleteParams) => Promise<t.MCPCompletion>,
   },
