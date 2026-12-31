@@ -29,7 +29,6 @@ type NInputProps = {
   value?: string,
   on?: {
     update: (value: string) => void,
-    keydown?: (e: KeyboardEvent) => void,
     blur?: () => void,
   },
   style?: Partial<CSSStyleDeclaration>,
@@ -44,7 +43,6 @@ export function NInput(props: NInputProps) {
     value: props.value,
     placeholder: props.placeholder,
     oninput: (e: Event) => props.on?.update((e.target as HTMLInputElement).value),
-    onkeydown: props.on?.keydown,
     onblur: props.on?.blur,
     // m() maps props to attributes, and in HTML presence of "disabled" disables
     // the input regardless of the attribute value

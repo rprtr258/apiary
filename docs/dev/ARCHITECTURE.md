@@ -145,7 +145,7 @@ Per-kind localStorage record of the connection fields (HTTP `url`, SQL/SQLSource
 Handles:
 - Main layout mount
 - Command palette
-- Keyboard shortcuts
+- Keyboard shortcuts use Mousetrap through `renderer/lib/keys.ts`. `appKeys` applies the modal guard after preventing the default action and skips inputs and textareas. `localKeys` scopes component actions to their element. CodeMirror handles editor commands and lets Ctrl+Enter bubble for sending.
 - Modal dialogs (create, rename)
 - `panelkaFactory` (kind -> plugin.frame dispatch)
 

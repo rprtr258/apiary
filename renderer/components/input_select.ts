@@ -1,3 +1,4 @@
+import {localKeys} from "../lib/keys.ts";
 import {requireNonNull} from "@/shared.ts";
 import {m} from "../lib/utils.ts";
 import {css} from "../lib/styles.ts";
@@ -283,33 +284,27 @@ export function NSelectInput(props: {
         refresh(label);
       }
     },
-    onkeydown: (e: KeyboardEvent) => {switch (e.key) {
-    case "ArrowDown": case "ArrowUp": {
-      e.preventDefault();
-      if (!isOpen) {
-        refresh(el_input.value);
-        open();
-        return;
-      }
-      moveHighlight(e.key === "ArrowDown" ? 1 : -1);
-      render();
-      return;
-    }
-    case "Enter": {
-      if (isOpen && highlighted >= 0 && !items[highlighted].disabled) {
-        e.preventDefault();
-        select(items[highlighted].label);
-        close();
-      }
-      return;
-    }
-    case "Escape": {
-      close();
-      return;
-    }
-    }},
     onblur: close,
   });
+  const keys = localKeys(el_input);
+  keys.bind(["down", "up"], (e, key) => {
+    e.preventDefault();
+    if (!isOpen) {
+      refresh(el_input.value);
+      open();
+      return;
+    }
+    moveHighlight(key === "down" ? 1 : -1);
+    render();
+  });
+  keys.bind("enter", e => {
+    if (isOpen && highlighted >= 0 && !items[highlighted].disabled) {
+      e.preventDefault();
+      select(items[highlighted].label);
+      close();
+    }
+  });
+  keys.bind("esc", close);
   el_input.setAttribute("aria-expanded", "false");
 
   return {

@@ -1,3 +1,4 @@
+import {keyCode} from "./keys.ts";
 import {mkdtemp, rm, writeFile} from "fs/promises";
 import {tmpdir} from "os";
 import path from "path";
@@ -87,7 +88,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-// Keyboard shortcuts (App.ts handleKeyDown) are dispatched as synthetic
+// Keyboard shortcuts (App.ts) are dispatched as synthetic
 // KeyboardEvents on `document` — the app's contract is that document-level
 // handler, and this triggers it deterministically regardless of window focus
 // state (relevant under xvfb/CI, where there is no window manager to grant
@@ -99,7 +100,7 @@ export async function pressWith(page: Page, modifiers: string[], key: string): P
   const meta = modifiers.includes("Meta");
   const base = key.startsWith("Key") ? key.slice(3).toLowerCase() : key;
   const keyName = shift && base.length === 1 ? base.toUpperCase() : base;
-  await page.evaluate(({key, code, ctrl, shift, alt, meta}) => {
-    document.dispatchEvent(new KeyboardEvent("keydown", {key, code, ctrlKey: ctrl, shiftKey: shift, altKey: alt, metaKey: meta, bubbles: true, cancelable: true}));
-  }, {key: keyName, code: key, ctrl, shift, alt, meta});
+  await page.evaluate(({key, code, keyCode, ctrl, shift, alt, meta}) => {
+    document.dispatchEvent(new KeyboardEvent("keydown", {key, code, keyCode, ctrlKey: ctrl, shiftKey: shift, altKey: alt, metaKey: meta, bubbles: true, cancelable: true}));
+  }, {key: keyName, code: key, keyCode: keyCode(keyName), ctrl, shift, alt, meta});
 }

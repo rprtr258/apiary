@@ -1,3 +1,4 @@
+import {keyCode} from "../e2e/keys.ts";
 import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect, mock, beforeEach} from "bun:test";
 import {CommandPalette, Footer, styles} from "./CommandPalette.ts";
@@ -5,7 +6,7 @@ import {m} from "../lib/utils.ts";
 import {KeyboardEvent} from "happy-dom";
 
 function keyEvent(key: string): Event {
-  return new KeyboardEvent("keydown", {bubbles: true, key: key}) as unknown as Event;
+  return new KeyboardEvent("keydown", {bubbles: true, key, keyCode: keyCode(key)}) as unknown as Event;
 }
 
 describe("CommandPalette", () => {

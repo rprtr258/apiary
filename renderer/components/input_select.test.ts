@@ -1,3 +1,4 @@
+import {keyCode} from "../e2e/keys.ts";
 import {describe, test, expect, mock} from "bun:test";
 import {MouseEvent, KeyboardEvent} from "happy-dom";
 import {NSelect, NSelectInput} from "./input_select.ts";
@@ -169,7 +170,7 @@ describe("NSelectInput", () => {
   const popup = (el: HTMLDivElement): HTMLDivElement =>
     el.querySelector("div[role='listbox']") as HTMLDivElement;
   const keydown = (key: string): Event =>
-    new KeyboardEvent("keydown", {bubbles: true, key: key}) as unknown as Event;
+    new KeyboardEvent("keydown", {bubbles: true, key, keyCode: keyCode(key)}) as unknown as Event;
   const mousedown = (): Event =>
     new MouseEvent("mousedown", {bubbles: true, cancelable: true}) as unknown as Event;
 

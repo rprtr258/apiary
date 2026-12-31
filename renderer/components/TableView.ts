@@ -1,3 +1,4 @@
+import {localKeys} from "../lib/keys.ts";
 import * as t from "@/types.ts";
 import {none, Option, some} from "@/option.ts";
 import {api} from "../api.ts";
@@ -450,20 +451,16 @@ export function DataTable() {
       original === null ? "" :
       original instanceof Date ? original.toISOString() : String(original);
     let closed = false;
-    input.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (!closed) {
-          closed = true;
-          commit(input.value);
-        }
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        if (!closed) {
-          closed = true;
-          invalid.delete(cellKeyOf(j, column));
-          finish();
-        }
+    localKeys(input).bind(["enter", "esc"], (e, key) => {
+      e.preventDefault();
+      if (closed)
+        return;
+      closed = true;
+      if (key === "enter")
+        commit(input.value);
+      else {
+        invalid.delete(cellKeyOf(j, column));
+        finish();
       }
     });
     input.addEventListener("blur", () => {
