@@ -1,3 +1,4 @@
+import {appKeys, localKeys} from "./lib/keys.ts";
 import {requireNonNull} from "@/shared.ts";
 import {LayoutConfig, REQUEST_TAB, SETTINGS_TAB} from "./layout/types.ts";
 import {Container, Tab} from "./layout/manager.ts";
@@ -68,25 +69,6 @@ const anyModalIsOpen = () =>
   command_bar_new_request_kind_visible.value ||
   command_bar_draft_kind_visible.value ||
   command_bar_open_visible.value;
-
-type KeyBinding = {
-  match: (e: KeyboardEvent) => boolean,
-  // Checked after preventDefault; returning true aborts the binding.
-  // Defaults to anyModalIsOpen, so keybindings are inert while any modal is
-  // open (Escape overrides it: closing modals is its job).
-  guard?: () => boolean,
-  run: (e: KeyboardEvent) => void,
-};
-
-const ctrlOnly = (e: KeyboardEvent) => e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
-const ctrlShiftOnly = (e: KeyboardEvent) => e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey;
-const altOnly = (e: KeyboardEvent) => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey;
-const PANE_ARROWS: ReadonlyMap<string, "right" | "left" | "up" | "down"> = new Map([
-  ["ArrowRight", "right"],
-  ["ArrowLeft", "left"],
-  ["ArrowUp", "up"],
-  ["ArrowDown", "down"],
-]);
 
 // Pale-gray tab title while the tab's request is a draft; applied to the tab
 // element with a descendant selector so eye/close buttons keep their normal colors
@@ -511,13 +493,10 @@ function preApp(root: HTMLElement, store: Store) {
   const inputCreate = NInput({
     on: {
       update: (value: string) => {newRequestName.value = value;},
-      keydown: (e: KeyboardEvent) => {
-        if (e.key === "Enter")
-          create();
-      },
     },
     style: {width: "100%", boxSizing: "border-box", padding: "0.5em"},
   }).el;
+  localKeys(inputCreate).bind("enter", () => {create();});
   const modalCreate = NModal({
     title: "Create request",
     text: {positive: "Create", negative: "Cancel"},
@@ -578,127 +557,59 @@ function preApp(root: HTMLElement, store: Store) {
 
   document.body.appendChild(globalDropdown.el);
 
-  const keyBindings: KeyBinding[] = [
-    {
-      match: e => e.key === "P" && ctrlShiftOnly(e),
-      run: () => commandBarVisible.update(v => !v),
-    },
-    {
-      match: e => e.key === "p" && ctrlOnly(e),
-      run: () => command_bar_open_visible.update(v => !v),
-    },
-    {
-      match: e => e.key === "n" && ctrlOnly(e),
-      run: () => {command_bar_new_request_kind_visible.value = true;},
-    },
-    {
-      match: e => e.key === "b" && ctrlOnly(e),
-      run: () => sidebarHidden.update(v => !v),
-    },
-    {
-      match: e => e.key === "," && ctrlOnly(e),
-      run: () => store.openSettings(),
-    },
-    {
-      match: e => e.key === "r" && ctrlOnly(e),
-      run: () => {
-        const currentID = store.requestID();
-        if (currentID === null)
-          return;
-        renameInit(currentID);
-      },
-    },
-    {
-      match: e => e.key === "s" && ctrlOnly(e),
-      run: () => {
-        const currentID = store.requestID();
-        if (currentID === null || !(currentID in store.requests) || !store.isDraft(currentID))
-          return;
-        // Saving a draft is a rename: the backend demotes it to a stored request
-        renameInit(currentID);
-      },
-    },
-    {
-      // Escape closes modals, so it must fire while any is open - it opts out
-      // of the default anyModalIsOpen abort guard.
-      match: e => e.key === "Escape",
-      guard: () => false,
-      run: () => {
-        if (commandBarVisible.value || command_bar_new_request_kind_visible.value || command_bar_draft_kind_visible.value || command_bar_open_visible.value)
-          return;
-        if (newRequestName.value === undefined && renameID.value === undefined)
-          return;
-        renameCancel();
-        createCancel();
-      },
-    },
-    {
-      match: e => e.key === "Enter" && ctrlOnly(e),
-      run: () => {
-        if (store.requestID() !== null)
-          activeFrameSend?.();
-      },
-    },
-    {
-      match: e => ctrlOnly(e) && e.key >= "1" && e.key <= "9",
-      run: e => store.selectPaneByIndex(Number(e.key) - 1),
-    },
-    {
-      match: e => e.key === "w" && ctrlOnly(e),
-      run: () => {
-        // Same contract as the tab close button: closing a focused draft deletes it
-        const focused = layout.instance?.focusedComponentItem;
-        if (focused !== undefined && focused.isSome() && focused.value.componentType === REQUEST_TAB) {
-          const {id} = focused.value.toConfig().componentState as StateRequest;
-          if (store.isDraft(id)) {
-            store.deleteRequest(id).catch(err => console.error(`Failed to delete draft ${id}`, err));
-            return;
-          }
-        }
-        layout.instance?.closeFocused();
-      },
-    },
-    {
-      match: e => e.key === "PageDown" && ctrlOnly(e),
-      run: () => store.navigateToTab("next"),
-    },
-    {
-      match: e => e.key === "PageUp" && ctrlOnly(e),
-      run: () => store.navigateToTab("prev"),
-    },
-    {
-      match: e => e.key === "PageDown" && ctrlShiftOnly(e),
-      run: () => store.moveTab("right"),
-    },
-    {
-      match: e => e.key === "PageUp" && ctrlShiftOnly(e),
-      run: () => store.moveTab("left"),
-    },
-    {
-      match: e => altOnly(e) && e.key >= "1" && e.key <= "9",
-      run: e => store.selectTabByIndex(Number(e.key) - 1),
-    },
-    {
-      match: e => altOnly(e) && PANE_ARROWS.has(e.key),
-      run: e => store.movePane(PANE_ARROWS.get(e.key) as "right" | "left" | "up" | "down"),
-    },
-  ];
-
-  // First matching binding wins and always preventDefaults, even when its
-  // guard then aborts.
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+  const bind = appKeys(anyModalIsOpen);
+  bind("ctrl+shift+p", () => commandBarVisible.update(v => !v));
+  bind("ctrl+p", () => command_bar_open_visible.update(v => !v));
+  bind("ctrl+n", () => {command_bar_new_request_kind_visible.value = true;});
+  bind("ctrl+b", () => sidebarHidden.update(v => !v));
+  bind("ctrl+,", () => store.openSettings());
+  bind("ctrl+r", () => {
+    const currentID = store.requestID();
+    if (currentID === null)
       return;
-    const binding = keyBindings.find(b => b.match(e));
-    if (binding === undefined)
+    renameInit(currentID);
+  });
+  bind("ctrl+s", () => {
+    const currentID = store.requestID();
+    if (currentID === null || !(currentID in store.requests) || !store.isDraft(currentID))
       return;
-    e.preventDefault();
-    if ((binding.guard ?? anyModalIsOpen)())
+    // Saving a draft is a rename: the backend demotes it to a stored request
+    renameInit(currentID);
+  });
+  bind("esc", () => {
+    if (commandBarVisible.value || command_bar_new_request_kind_visible.value || command_bar_draft_kind_visible.value || command_bar_open_visible.value)
       return;
-    binding.run(e);
-  };
-
-  document.addEventListener("keydown", handleKeyDown);
+    if (newRequestName.value === undefined && renameID.value === undefined)
+      return;
+    renameCancel();
+    createCancel();
+  }, () => false);
+  bind("ctrl+enter", () => {
+    if (store.requestID() !== null)
+      activeFrameSend?.();
+  });
+  bind("ctrl+w", () => {
+    // Same contract as the tab close button: closing a focused draft deletes it
+    const focused = layout.instance?.focusedComponentItem;
+    if (focused !== undefined && focused.isSome() && focused.value.componentType === REQUEST_TAB) {
+      const {id} = focused.value.toConfig().componentState as StateRequest;
+      if (store.isDraft(id)) {
+        store.deleteRequest(id).catch(err => console.error(`Failed to delete draft ${id}`, err));
+        return;
+      }
+    }
+    layout.instance?.closeFocused();
+  });
+  bind("ctrl+pagedown", () => store.navigateToTab("next"));
+  bind("ctrl+pageup", () => store.navigateToTab("prev"));
+  bind("ctrl+shift+pagedown", () => store.moveTab("right"));
+  bind("ctrl+shift+pageup", () => store.moveTab("left"));
+  for (let i = 0; i < 9; i++) {
+    bind(`ctrl+${i+1}`, () => store.selectPaneByIndex(i));
+    bind(`alt+${i+1}`, () => store.selectTabByIndex(i));
+  }
+  for (const direction of ["right", "left", "up", "down"] as const)
+    bind(`alt+${direction}`, () => store.movePane(direction));
 
   root.append(m("div",
     {

@@ -71,3 +71,9 @@ test("command palette Run performs the current request", async ({page, openReque
   await page.waitForSelector("text=200", {timeout: 10*1000});
   expect(errors).toEqual([]);
 });
+
+test("app shortcuts skip plain text inputs", async ({page, openRequest}) => {
+  await openRequest("input-shortcuts");
+  await page.getByPlaceholder("URL", {exact: true}).press("Control+Shift+p");
+  await expect(page.getByPlaceholder("Type a command or search...")).toBeHidden();
+});

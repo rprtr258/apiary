@@ -12,3 +12,13 @@ test("new MD request is seeded with raw markdown content", async ({page, createR
   await expect(page.locator(".cm-content")).toContainText("# Welcome to apiary!");
   await expect(page.locator(".cm-content")).not.toContainText("data:text/markdown;base64");
 });
+
+test("app shortcuts reach CodeMirror while the palette handles its own Escape", async ({page, createRequest}) => {
+  await createRequest("MD", "editor-shortcuts");
+  const editor = page.locator(".cm-content");
+  await editor.press("Control+Shift+p");
+  const palette = page.getByPlaceholder("Type a command or search...");
+  await expect(palette).toBeVisible();
+  await palette.press("Escape");
+  await expect(palette).toBeHidden();
+});

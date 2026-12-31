@@ -1,3 +1,4 @@
+import {keyCode} from "../e2e/keys.ts";
 import {requireNonNull} from "@/shared.ts";
 import {describe, test, expect, mock, beforeEach} from "bun:test";
 import RequestTableViewer, {DataTable, primaryKeyColumns} from "./TableView.ts";
@@ -57,7 +58,7 @@ function fire(el: Element, type: string): void {
 }
 
 function fireKey(el: Element, key: string): void {
-  el.dispatchEvent(new window.KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}));
+  el.dispatchEvent(new window.KeyboardEvent("keydown", {key, keyCode: keyCode(key), bubbles: true, cancelable: true}));
 }
 
 function fireMouse(el: Element, type: string, x = 10, y = 10): void {

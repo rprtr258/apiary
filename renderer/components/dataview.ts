@@ -1,3 +1,4 @@
+import {localKeys} from "../lib/keys.ts";
 import {requireNonNull} from "@/shared.ts";
 import {css} from "../lib/styles.ts";
 import {clone, m, DOMNode} from "../lib/utils.ts";
@@ -246,12 +247,6 @@ export function NTree(props: NTreeProps) {
         },
         tabIndex: 0,
         draggable,
-        onkeydown: (e: KeyboardEvent) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            (e.target as HTMLElement).click();
-          }
-        },
         ondragstart: (e: DragEvent) => {
           treeDrag = v;
           // Chromium only starts a drag when data is set
@@ -320,6 +315,10 @@ export function NTree(props: NTreeProps) {
         props.render(v, level, isExpanded),
       ),
     );
+    localKeys(button).bind(["enter", "space"], e => {
+      e.preventDefault();
+      button.click();
+    });
     row.el = button;
     return button;
   }

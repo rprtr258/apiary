@@ -1,3 +1,4 @@
+import {localKeys} from "../lib/keys.ts";
 import {m, DOMNode, setDisplay, clone} from "../lib/utils.ts";
 import {css} from "../lib/styles.ts";
 import {KeyESC, KeyDown, KeyUp, KeyEnter} from "./icons.ts";
@@ -245,7 +246,6 @@ export function CommandPalette(props: Props) {
   const modalContent = m("div",
     {
       class: styles.modal,
-      onkeydown: handleKeyDown,
     },
     m("div", {class: styles.header}, input),
     elEmpty,
@@ -290,33 +290,24 @@ export function CommandPalette(props: Props) {
     selectedElement.scrollIntoView({block: "nearest", behavior: "smooth"});
   }
 
-  function handleKeyDown(e: KeyboardEvent): void {
-    switch (e.key) {
-    case "Escape":
-      e.preventDefault();
-      props.on.close();
-      break;
-    case "ArrowDown":
-      e.preventDefault();
-      if (filteredIndexes.length > 0) {
-        selectedIndex = (selectedIndex + 1) % filteredIndexes.length;
-        updateSelection();
-      }
-      break;
-    case "ArrowUp":
-      e.preventDefault();
-      if (filteredIndexes.length > 0) {
-        selectedIndex = (selectedIndex - 1 + filteredIndexes.length) % filteredIndexes.length;
-        updateSelection();
-      }
-      break;
-    case "Enter":
-      e.preventDefault();
-      if (filteredIndexes.length > 0)
-        selectItem(items[filteredIndexes[selectedIndex]]);
-      break;
+  const keys = localKeys(modalContent);
+  keys.bind("esc", e => {
+    e.preventDefault();
+    props.on.close();
+  });
+  keys.bind(["down", "up"], (e, key) => {
+    e.preventDefault();
+    const count = filteredIndexes.length;
+    if (count > 0) {
+      selectedIndex = (selectedIndex + (key === "down" ? 1 : -1) + count) % count;
+      updateSelection();
     }
-  }
+  });
+  keys.bind("enter", e => {
+    e.preventDefault();
+    if (filteredIndexes.length > 0)
+      selectItem(items[filteredIndexes[selectedIndex]]);
+  });
 
   function selectItem(item: Item): void {
     item.perform();

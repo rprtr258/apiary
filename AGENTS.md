@@ -135,6 +135,8 @@ numbers.forEach(n => console.log(n));
 
 ## Architecture Patterns
 
+- **Keyboard shortcuts**: Use `appKeys` or `localKeys` from `renderer/lib/keys.ts` for application and component bindings. Keep CodeMirror commands in its keymap.
+
 - **Backend Services**: Each request kind (HTTP, SQL, etc.) has a plugin module in `main/database/` with a `send*` function and a `*EmptyRequest` constant. `main/api.ts` dispatches by kind (`emptyRequestForKind`, `Perform`).
 - **Frontend Factories**: Each request kind has a `viewer.ts` factory function in its `renderer/plugins/<kind>/` directory taking `(el, show_request, on)` and returning `{loaded, push_history_entry?, performError?, unmount}`. Kind -> module dispatch lives in the plugin registry's `frame` hooks (`renderer/plugins/`), called from `panelkaFactory` in `renderer/App.ts`.
 - **Frontend Plugins**: Each request kind has a `renderer/plugins/<kind>/index.ts` module registered in `renderer/plugins/index.ts` with `{kind, kindTag, frame}` (`frame` mounts the kind's `viewer.ts` UI factory into a pane) plus optional `menuEntries` / `cache` / `itemKey` / `label` / `tag` / `onOpen` hooks. Pane mounting, sidebar badges, context-menu entries, source listings and their staleness caching come from this registry.
