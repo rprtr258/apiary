@@ -16,7 +16,9 @@ test("MCP tool errors keep the returned content and do not report success", asyn
       sourceID: "source", itemKey: "Tools/find",
       item: {kind: "tool", name: "find", description: "", inputSchema: {type: "object", properties: {}}},
     });
-    const button = Array.from(element.querySelectorAll("button")).find(el => el.textContent.endsWith("Call tool"));
+    const buttons = Array.from(element.querySelectorAll("button"));
+    expect(buttons.some(el => el.textContent === "Result")).toBe(false);
+    const button = buttons.find(el => el.textContent.endsWith("Call tool"));
     const rendered = new Promise<void>(resolve => {
       const observer = new MutationObserver(() => {
         if (element.textContent.includes("Unknown order")) {
