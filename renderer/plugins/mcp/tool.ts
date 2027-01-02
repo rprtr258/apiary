@@ -142,7 +142,6 @@ export default function ToolViewer(
   unmounts.push(() => view.unmount());
   const stats = m("div", {class: resultStats});
   const result = m("div", {class: "h100"}, NEmptyResponse());
-  const resultTabs = NTabs({tabs: [{name: "Result", elem: result}], trailing: stats});
 
   function display(value: unknown, status: string, duration?: number): void {
     stats.replaceChildren(m("span", {style: {color: status === "Success" ? "var(--ok)" : "var(--err)"}}, status));
@@ -185,12 +184,12 @@ export default function ToolViewer(
     on: {click: send},
   }, prompt ? "Get prompt" : "Call tool");
 
-  const request = NTabs({tabs: [
+  const request = NTabs({trailing: stats, tabs: [
     {name: "Arguments", elem: NCopyable(editor, () => args)},
     {name: "Schema", elem: mcpText(JSON.stringify(schema, null, 2), true)},
     ...(item.description === "" ? [] : [{name: "Description", elem: mcpText(item.description)}]),
   ]});
-  const split = NSplit(request, resultTabs, {direction: "vertical", sizes: ["45fr", "55fr"]});
+  const split = NSplit(request, result, {direction: "vertical", sizes: ["45fr", "55fr"]});
   unmounts.push(() => split.unmount());
   el.replaceChildren(mcpFrame(sourceID, prompt ? "prompts/get" : "tools/call", item.name, sendButton.el, split.element));
 
