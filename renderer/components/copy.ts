@@ -8,14 +8,14 @@ const wrapper = css({
   height: "100%",
   minHeight: "0",
   minWidth: "0",
-  paddingRight: "32px",
   boxSizing: "border-box",
   background: "var(--pane)",
 });
 const copy = css({
   position: "absolute",
   top: "4px",
-  right: "5px",
+  right: "var(--scrollbar-size)",
+  zIndex: "2",
   width: "26px",
   height: "26px",
   border: "none",

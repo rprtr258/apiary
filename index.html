@@ -43,6 +43,7 @@
       --type: #c3aff5;
       --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
       --editor-size: 13px;
+      --scrollbar-size: 12px;
       --on-fill: #ffffff;
     }
 
@@ -125,8 +126,8 @@
        setting standard scrollbar-width/scrollbar-color anywhere makes Chromium
        ignore these. */
     ::-webkit-scrollbar {
-      width: 12px;
-      height: 12px;
+      width: var(--scrollbar-size);
+      height: var(--scrollbar-size);
     }
     ::-webkit-scrollbar-track,
     ::-webkit-scrollbar-corner {
