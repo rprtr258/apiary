@@ -43,7 +43,7 @@ describe("RequestJQ", () => {
     component.loaded({id: "test-id", path: "", kind: t.Kind.JQ, query: ".", json: "{}", autosend: true});
     const input = el.querySelector(`input[placeholder="JQ query"]`) as HTMLInputElement;
     const button = el.querySelector("button") as HTMLButtonElement;
-    const toggle = [...el.querySelectorAll("button")].find(el => el.textContent.includes("autosend")) as HTMLButtonElement;
+    const toggle = el.querySelector(`button[title="Auto-send"]`) as HTMLButtonElement;
     return {el, component, updates, send, button, toggle, edit: (query: string) => {
       input.value = query;
       input.dispatchEvent(new Event("input", {bubbles: true}));
@@ -72,8 +72,10 @@ describe("RequestJQ", () => {
   test("disabling autosend cancels a queued send", async () => {
     const {component, edit, updates, send, toggle} = setup();
     try {
+      expect(toggle.getAttribute("aria-pressed")).toBe("true");
       edit(".a");
       toggle.click();
+      expect(toggle.getAttribute("aria-pressed")).toBe("false");
       updates[0]();
       updates[1]();
       await Bun.sleep(0);

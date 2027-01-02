@@ -13,7 +13,7 @@ type SchemaData = {name: string, schema: t.TableSchema}[];
 
 function hashColor(str: string): string {
   const hue = hashmod(str, 360);
-  return `hsl(${hue}, 60%, 45%)`;
+  return `color-mix(in srgb, hsl(${hue}, 48%, 60%) 24%, var(--bg2))`;
 }
 
 function getColumnConstraints(table: {name: string, schema: t.TableSchema}): Record<string, string[]> {
@@ -62,7 +62,7 @@ function calculateColumnWidths(table: {name: string, schema: t.TableSchema}): [n
   const columns = table.schema.columns;
   const maxNameLen = Math.max(
     table.name.length / 2,
-    ...columns.map(col => col.name.length),
+    ...columns.map(col => col.name.length + 3),
   );
   const maxTypeLen = Math.max(
     table.name.length / 2,
@@ -290,7 +290,7 @@ export default function SchemaCanvas(el: HTMLElement): {loaded: (data: SchemaDat
           fill: nodeBg,
           stroke: "var(--hair)",
           "stroke-width": 1,
-          rx: "5",
+          rx: "2",
         });
 
         let yPos = PADDING;
@@ -305,9 +305,9 @@ export default function SchemaCanvas(el: HTMLElement): {loaded: (data: SchemaDat
         const headerText = s("text", {
           x: (PADDING + colWidths.reduce((a, b) => a + b) / 2).toString(),
           y: (yPos + 15).toString(),
-          fill: "var(--on-fill)",
+          fill: "var(--ink)",
           "font-family": "monospace",
-          "font-size": "10px",
+          "font-size": "12px",
           "text-anchor": "middle",
         });
         headerText.textContent = tableText;
@@ -320,9 +320,9 @@ export default function SchemaCanvas(el: HTMLElement): {loaded: (data: SchemaDat
           const cons = colConstraints[col.name];
 
           const iconsMap: Record<string, string> = {
-            "PRIMARY KEY": " 🔑",
-            "UNIQUE": " ❗",
-            "CHECK": " ❓",
+            "PRIMARY KEY": " PK",
+            "UNIQUE": " UQ",
+            "CHECK": " CK",
           };
           const icon = Object.entries(iconsMap).find(([key]) => cons.includes(key))?.[1] ?? "  ";
 
@@ -340,9 +340,9 @@ export default function SchemaCanvas(el: HTMLElement): {loaded: (data: SchemaDat
             const cellText = s("text", {
               x: (xPos + colWidths[colIdx] / 2).toString(),
               y: (yPos + 15).toString(),
-              fill: "var(--ink)",
+              fill: colIdx === 0 ? "var(--ink)" : "var(--faint)",
               "font-family": "monospace",
-              "font-size": "10px",
+              "font-size": "12px",
               "text-anchor": "middle",
             });
             cellText.textContent = txt;

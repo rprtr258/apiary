@@ -288,8 +288,12 @@ describe("source listing load (row expanded on start)", () => {
       expect(apiCalls.tables).toEqual([id]);
       const options = sourceChildren(id, expanded) ?? [];
       expect(options).toHaveLength(1);
-      expect(options[0]?.label.startsWith("users")).toBe(true);
-      expect(options[0]?.children).toBeUndefined(); // real leaf, not a placeholder
+      expect(options[0]?.label).toBe("Tables");
+      expanded.add(composeVirtualKey(Kind.SQLSource, id, ["Tables"]));
+      const tables = sourceChildren(id, expanded)?.[0].children;
+      expect(tables?.[0]?.label).toBe("users");
+      expect(tables?.[0]?.children).toBeUndefined();
+      expect(apiCalls.tables).toEqual([id]);
     } finally {
       unmount();
       delete store.requests[id];

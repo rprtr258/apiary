@@ -142,6 +142,9 @@ export const store = ((): Store => {
     activeComponentID = id;
   }
   function getActiveComponentItem(): ComponentItem | undefined {
+    const focused = layout.instance?.focusedComponentItem;
+    if (focused !== undefined && focused.isSome())
+      return focused.value;
     const activeID = activeComponentID;
     if (activeID === null) return undefined;
 
@@ -160,6 +163,9 @@ export const store = ((): Store => {
       activeComponentID = value;
     },
     requestID(): string | null {
+      const focused = layout.instance?.focusedComponentItem;
+      if (focused !== undefined && focused.isSome())
+        return focused.value.componentType === REQUEST_TAB ? (focused.value.state as StateRequest).id : null;
       if (this.activeComponentID !== null)
         return this.activeComponentID;
 
@@ -313,8 +319,11 @@ export const store = ((): Store => {
       await this.fetch();
     },
     openViewer<S extends ViewerState>(titlePart: string, componentType: string, state: S): void {
-      if (findExistingTab<S>(componentType, t => t.sourceID === state.sourceID && t.itemKey === state.itemKey) !== undefined)
+      const existing = findExistingTab<S>(componentType, t => t.sourceID === state.sourceID && t.itemKey === state.itemKey);
+      if (existing !== undefined) {
+        layout.instance?.focus(existing);
         return;
+      }
       const sourceName = state.sourceID in this.requests ? t.pathToName(this.requests[state.sourceID].path) :
         state.sourceID;
       layout.instance?.addItem(`${sourceName}/${titlePart}`, componentType, state);

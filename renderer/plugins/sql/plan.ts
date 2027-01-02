@@ -23,7 +23,7 @@ const EXPANDED_W = Math.round(NODE_W * 1.5);
 // Stable per-table hue, same trick as SchemaCanvas.
 function hashColor(str: string): string {
   const hue = hashmod(str, 360);
-  return `hsl(${hue}, 60%, 55%)`;
+  return `hsl(${hue}, 52%, 74%)`;
 }
 
 type Placed = {

@@ -15,12 +15,11 @@ function useErrors(page: Page): string[] {
   return errors;
 }
 
-test("creates HTTP request via sidebar dropdown", async ({page}) => {
+test("creates HTTP request via sidebar button", async ({page}) => {
   const errors = useErrors(page);
 
-  const kindSelect = page.locator("select").first();
-
-  await kindSelect.selectOption({label: "HTTP"});
+  await page.getByTitle("New request (Ctrl+N)").click();
+  await page.getByText("HTTP request", {exact: true}).click();
 
   await page.waitForSelector("input");
 
@@ -48,6 +47,15 @@ test("creates HTTP request via sidebar dropdown", async ({page}) => {
   expect(errors).toEqual([]);
 });
 
+test("accepting default names creates distinct requests", async ({page}) => {
+  for (const name of ["Untitled", "Untitled 2"]) {
+    await page.getByTitle("New request (Ctrl+N)").click();
+    await page.getByText("HTTP request", {exact: true}).click();
+    await page.getByRole("button", {name: "Create", exact: true}).click();
+    await expect(page.locator("aside").getByText(name, {exact: true})).toBeVisible();
+  }
+});
+
 test("creates HTTP request via command palette", async ({page}) => {
   const errors = useErrors(page);
 
@@ -57,7 +65,7 @@ test("creates HTTP request via command palette", async ({page}) => {
 
   await page.waitForSelector("text=HTTP");
 
-  await page.click("text=HTTP");
+  await page.getByText("HTTP request", {exact: true}).click();
 
   await page.waitForSelector("input");
 
@@ -106,4 +114,23 @@ test("tab closes when request is deleted via sidebar menu", async ({page, create
   await page.locator(".lm_tab").filter({hasText: "test-delete-request"}).waitFor({state: "detached"});
 
   expect(errors).toEqual([]);
+});
+
+test("appearance changes persist with the settings tab", async ({page}) => {
+  await page.getByTitle("Settings (Ctrl+,)").click();
+  await page.getByRole("checkbox", {name: "Show shortcut bar"}).check();
+  await page.getByRole("radio", {name: "Extensions"}).check();
+  await page.getByRole("radio", {name: "Lilac"}).check();
+  await expect(page.locator("footer")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".lm_tab")).toHaveCount(1);
+  await expect(page.getByRole("radio", {name: "Extensions"})).toBeChecked();
+  await expect(page.getByRole("radio", {name: "Lilac"})).toBeChecked();
+  await expect(page.getByRole("checkbox", {name: "Show shortcut bar"})).toBeChecked();
+  await page.getByRole("checkbox", {name: "Show shortcut bar"}).uncheck();
+  await expect(page.locator("footer")).toBeHidden();
+  await expect(page.locator("aside nav")).toBeVisible();
+  await page.locator(".lm_tab").click({button: "middle"});
+  await expect(page.locator(".lm_header")).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "New request", exact: true})).toBeVisible();
 });

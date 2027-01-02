@@ -57,6 +57,7 @@ type ElementProps<K extends keyof HTMLElementTagNameMap> =
     style?: Partial<CSSStyleDeclaration>,
     innerHTML?: string,
     "data-testid"?: string,
+    "aria-label"?: string,
   };
 
 // on* keys become event listeners, class arrays filter nulls and join,

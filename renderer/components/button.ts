@@ -8,7 +8,7 @@ const btnStyles = {
     color: var(--ink);
     background: transparent;
     border: 1px solid var(--hair);
-    border-radius: 6px;
+    border-radius: 2px;
     padding: 4px 10px;
     cursor: pointer;
   `, {
@@ -17,6 +17,7 @@ const btnStyles = {
     ":disabled:hover": "background: transparent;",
   }),
   primary: css(`
+    font-weight: 600;
     background-color: var(--accent);
     color: var(--accent-ink);
     border: 1px solid var(--accent);

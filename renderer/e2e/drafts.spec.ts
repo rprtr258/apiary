@@ -34,9 +34,10 @@ async function newDraftViaPalette(page: Page, kind: string): Promise<Locator> {
   await expect(paletteInput).toBeVisible();
   await paletteInput.fill("New draft");
   await page.keyboard.press("Enter");
-  const kindInput = page.locator("input[placeholder='Enter kind of new draft']");
+  const kindInput = page.locator("input[placeholder='Choose a request type…']");
   await expect(kindInput).toBeVisible();
-  await kindInput.fill(kind);
+  await expect(kindInput).toHaveValue("Draft ");
+  await kindInput.fill("Draft " + kind);
   await page.keyboard.press("Enter");
   const tab = draftTab(page, "draft 1");
   await expect(tab).toBeVisible();
@@ -83,13 +84,13 @@ test("new draft via command palette: gray untitled tab, absent from the sidebar"
 
   // The tab title is the only "draft 1" on the page: drafts never render in
   // the sidebar (rows would look like "HTTPdraft 1")
-  await expect(page.getByText("HTTPdraft 1")).toHaveCount(0);
+  await expect(page.locator("aside").getByText("HTTPdraft 1")).toHaveCount(0);
 
   await closeDraft(tab);
 });
 
 test("source-bound draft: context menu preselects dsn and database", async ({page}) => {
-  const sourceRow = page.getByText("SQL*mydb");
+  const sourceRow = page.getByRole("treeitem").filter({hasText: "mydb"});
   await expect(sourceRow).toBeVisible();
   await sourceRow.click({button: "right"});
   await page.getByText("New draft query").click();
@@ -136,7 +137,7 @@ test("saving a draft via Ctrl+S renames it into a stored request", async ({page,
 
   const savedTab = draftTab(page, "saved-from-draft");
   await expect(savedTab).toBeVisible();
-  await expect(page.getByText("HTTPsaved-from-draft")).toBeVisible();
+  await expect(page.locator("aside").getByText("HTTPsaved-from-draft")).toBeVisible();
 
   await expect.poll(async () => (await readDB(dir)).request?.some(r => r.path === "saved-from-draft"), {timeout: 5*1000}).toBe(true);
   expect((await readDB(dir)).drafts).toHaveLength(0);
@@ -154,7 +155,7 @@ test("draft survives app relaunch", async ({url, dir}) => {
       },
     });
     const win = await app.firstWindow();
-    await win.waitForSelector("select");
+    await win.waitForSelector("aside nav");
     return {app, win};
   };
 
@@ -197,7 +198,7 @@ test("lost layout config: startup sweep deletes drafts whose tabs did not restor
   // orphaned records — the tab is the only referent (ARCHITECTURE.md).
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.waitForSelector("select");
+  await page.waitForSelector("aside nav");
   await expect(draftTab(page, "draft 1")).toHaveCount(0);
   await expect.poll(async () => (await readDB(dir)).drafts, {timeout: 10*1000}).toHaveLength(0);
   expect((await readDB(dir)).request?.some(r => r.path === "draft 1")).toBe(false);

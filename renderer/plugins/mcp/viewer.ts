@@ -1,8 +1,8 @@
 import * as t from "@/types.ts";
-import {StatusLabel} from "../../components/dataview.ts";
+import {sourceField, sourceForm, sourceStatus} from "../../components/SourceForm.ts";
 import ParamsList from "../../components/ParamsList.ts";
 import {NSelect} from "../../components/input_select.ts";
-import {NInput, NInputGroup} from "../../components/input.ts";
+import {NInput} from "../../components/input.ts";
 import {api} from "../../api.ts";
 import {invalidateMCP, seedMCP} from "./item.ts";
 import {useRequest} from "../../hooks/useRequest.ts";
@@ -12,21 +12,23 @@ import {sourceViewer} from "../frames.ts";
 type Request = t.MCPRequest;
 
 const transports: t.MCPTransport[] = ["stdio", "http", "sse"];
-const transportOptions = transports.map(transport => ({label: transport, value: transport}));
+const transportLabel = (transport: t.MCPTransport) => transport === "stdio" ? "stdio" : transport.toUpperCase();
+const transportOptions = transports.map(transport => ({label: transportLabel(transport), value: transport}));
 
 export default sourceViewer<Request>(({el, request, requestID, update}) => {
-  const statusLabel = StatusLabel();
+  const status = sourceStatus(updateConnectionStatus);
 
   // Check connection by listing tools and prompts; status is set from the
   // result. The same result refreshes the sidebar cache so it stays in
   // sync with the current server params.
   async function updateConnectionStatus(): Promise<void> {
+    const finish = status.begin();
     const res = await api.mcpListItems(requestID);
-    seedMCP(requestID, res);
-    statusLabel.setStatus(res.map_or_else(
-      items => `Connected! ${items.tools.length} tools, ${items.prompts.length} prompts, ${items.resources.length} resources available.`,
+    const count = (n: number, label: string) => `${n} ${label}${n === 1 ? "" : "s"}`;
+    finish(res.map_or_else(
+      items => ["✓ Connected", count(items.tools.length, "tool"), count(items.prompts.length, "prompt"), count(items.resources.length, "resource")].join("   ·   "),
       err => `Connection failed: ${err}`,
-    ), res.kind === "ok");
+    ), res.kind === "ok", () => seedMCP(requestID, res));
   };
 
   const requestHook = useRequest<Request>({initialRequest: request, on: {update: async newRequest => {
@@ -44,7 +46,7 @@ export default sourceViewer<Request>(({el, request, requestID, update}) => {
   }
 
   const transportSelect = NSelect<t.MCPTransport>({
-    label: request.transport,
+    label: transportLabel(request.transport),
     options: transportOptions,
     on: {update: transport => {
       update_request((() => {
@@ -68,14 +70,7 @@ export default sourceViewer<Request>(({el, request, requestID, update}) => {
     }},
   });
 
-  const fieldsContainer = m("div", {style: {display: "flex", flexDirection: "column", gap: ".5em"}});
-
-  function fieldRow(labelText: string, field: HTMLElement): HTMLElement {
-    return m("div", {style: {display: "flex", alignItems: "center", gap: ".5em"}},
-      m("label", {style: {width: "5em", flexShrink: "0", whiteSpace: "nowrap"}}, labelText),
-      field,
-    );
-  }
+  const fieldsContainer = m("div", {style: {display: "contents"}});
 
   function renderFields(): void {
     fieldsContainer.replaceChildren(...(() => {
@@ -84,24 +79,22 @@ export default sourceViewer<Request>(({el, request, requestID, update}) => {
         const commandInput = NInput({
           placeholder: "bunx",
           value: requestHook.requestSignal.value.command,
-          style: {flex: "1"},
           on: {update: (v: string) => update_request({command: v})},
         }).el;
         const argsInput = NInput({
           placeholder: "-y @modelcontextprotocol/server-filesystem /tmp",
           value: requestHook.requestSignal.value.args.join(" "),
-          style: {flex: "1"},
           on: {update: (v: string) => update_request({args: v.split(" ").map(a => a.trim()).filter(a => a !== "")})},
         }).el;
         const envList = ParamsList({
+          keyLabel: "Name",
           value: requestHook.requestSignal.value.env,
           on: {update: (value: t.KV[]) => update_request({env: value})},
         });
-        envList.style.flex = "1";
         return [
-          fieldRow("Command", commandInput),
-          fieldRow("Args", argsInput),
-          fieldRow("Env", envList),
+          sourceField("Command", commandInput),
+          sourceField("Args", argsInput),
+          sourceField("Env", envList),
         ];
       }
       case "http":
@@ -109,17 +102,15 @@ export default sourceViewer<Request>(({el, request, requestID, update}) => {
         const urlInput = NInput({
           placeholder: "https://example.com/mcp",
           value: requestHook.requestSignal.value.url,
-          style: {flex: "1"},
           on: {update: (v: string) => update_request({url: v})},
         }).el;
         const headersList = ParamsList({
           value: requestHook.requestSignal.value.headers,
           on: {update: (value: t.KV[]) => update_request({headers: value})},
         });
-        headersList.style.flex = "1";
         return [
-          fieldRow("URL", urlInput),
-          fieldRow("Headers", headersList),
+          sourceField("URL", urlInput),
+          sourceField("Headers", headersList),
         ];
       }
       }
@@ -128,23 +119,10 @@ export default sourceViewer<Request>(({el, request, requestID, update}) => {
 
   renderFields();
 
-  transportSelect.el.style.flex = "1";
-
-  const el_connection = NInputGroup({
-    style: {
-      height: "100%",
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "center",
-      gap: ".8em",
-      padding: "0 3em",
-    },
-  }, [
-    fieldRow("Transport", transportSelect.el),
+  el.replaceChildren(sourceForm(
+    sourceField("Transport", transportSelect.el),
     fieldsContainer,
-    statusLabel.el,
-  ]);
-
-  el.replaceChildren(el_connection);
+    status.el,
+  ));
   updateConnectionStatus();
 });

@@ -1,231 +1,240 @@
-import {requireNonNull} from "@/shared.ts";
-import {EditorState, RangeSetBuilder} from "@codemirror/state";
-import {EditorView, ViewPlugin, ViewUpdate, Decoration} from "@codemirror/view";
+import {EditorState, StateEffect, StateField} from "@codemirror/state";
+import {EditorView, Decoration, DecorationSet, lineNumbers} from "@codemirror/view";
 import {json} from "@codemirror/lang-json";
+import {diffLines} from "diff";
 import * as t from "@/types.ts";
 import {NSplit} from "../../components/layout.ts";
 import {defaultEditorExtensions, defaultExtensions} from "../../components/editor.ts";
+import {NCopyable} from "../../components/copy.ts";
 import {api} from "../../api.ts";
-import {m} from "../../lib/utils.ts";
+import {m, s} from "../../lib/utils.ts";
 import {errorBanner, requestViewer} from "../frames.ts";
 import {css} from "../../lib/styles.ts";
 
-const diffAddedLineCl = css(`
-  background-color: color-mix(in srgb, var(--green) 10%, transparent);
-`);
-const diffRemovedLineCl = css(`
-  background-color: color-mix(in srgb, var(--err) 10%, transparent);
-`);
-const diffUpdatedLineCl = css(`
-  background-color: color-mix(in srgb, var(--warn) 10%, transparent);
-`);
-const diffContextLineCl = css(`
-  background-color: transparent;
-`);
+const toolbar = css("display:flex; align-items:center; flex:none; height:31px; border-bottom:1px solid var(--hair); background:var(--bg2);", {
+  " button": "height:100%; width:35px; display:grid; place-items:center; border:none; border-right:1px solid var(--hair); background:none; cursor:pointer; color:var(--ink);",
+  " button:hover": "background:var(--sel);",
+  " output": "margin-left:auto; display:flex; gap:10px; padding:0 12px; color:var(--faint); font:600 12px var(--mono);",
+});
+const pane = css("min-height:0; flex:1;");
+const container = css("display:flex; flex-direction:column; min-height:0;");
+const changes = {
+  "+": {color: "var(--ok)", label: "Added"},
+  "-": {color: "var(--err)", label: "Removed"},
+  "~": {color: "var(--warn)", label: "Changed"},
+};
+type Change = keyof typeof changes;
+const mark = (op: Change) => Decoration.line({class: css(`
+  background: color-mix(in srgb, ${changes[op].color} 12%, transparent);
+  box-shadow: inset 2px 0 ${changes[op].color};
+`)});
+const markers = {"+": mark("+"), "-": mark("-"), "~": mark("~")};
+const highlight = StateEffect.define<DecorationSet>();
+const highlights = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (value, tr) => {
+    for (const effect of tr.effects) {
+      if (effect.is(highlight))
+        return effect.value;
+    }
+    return tr.docChanged ? Decoration.none : value;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
 
-const diffAddedLine   = Decoration.line({attributes: {class: diffAddedLineCl}});
-const diffRemovedLine = Decoration.line({attributes: {class: diffRemovedLineCl}});
-const diffUpdatedLine = Decoration.line({attributes: {class: diffUpdatedLineCl}});
-const diffContextLine = Decoration.line({attributes: {class: diffContextLineCl}});
+function decorate(editor: EditorView, lines: Map<number, Change>): void {
+  const ranges = Array.from(lines, ([number, op]) => markers[op].range(editor.state.doc.line(number).from));
+  editor.dispatch({effects: highlight.of(Decoration.set(ranges))});
+}
 
-function diffHighlighting(view: EditorView) {
-  const builder = new RangeSetBuilder<Decoration>();
+function showCounts(stats: HTMLElement, added: number, removed: number, changed: number): void {
+  const counter = (op: Change, count: number) => count === 0 ? [] : [
+    m("span", {title: changes[op].label, style: {color: changes[op].color}}, `${op}${count}`),
+  ];
+  stats.replaceChildren(...counter("-", removed), ...counter("+", added), ...counter("~", changed));
+  if (stats.firstChild === null)
+    stats.textContent = "Identical";
+}
 
-  for (const {from, to} of view.visibleRanges) {
-    const text = view.state.doc.sliceString(from, to);
-    const lines = text.split("\n");
-    let pos = from;
+function markLines(lines: Map<number, Change>, start: number, count: number, symbol: Change): void {
+  for (let k = 0; k < count; k++)
+    lines.set(start + k, symbol);
+}
 
-    for (const line of lines) {
-      const lineStart = pos;
-      const lineEnd = lineStart + line.length;
-
-      builder.add(lineStart, lineStart, (() => { // TODO: structural diff
-        if (line.startsWith("+") && !line.startsWith("+++")) {
-          return diffAddedLine;
-        } else if (line.startsWith("-") && !line.startsWith("---")) {
-          return diffRemovedLine;
-        } else if (line.includes("→") || line.includes("~") || line.includes("*")) {
-          return diffUpdatedLine;
-        } else if (line.includes(": +") || (line.includes("+") && line.includes(":"))) {
-          return diffAddedLine;
-        } else if (line.includes(": -") || (line.includes("-") && line.includes(":"))) {
-          return diffRemovedLine;
-        } else {
-          return diffContextLine;
-        }
-      })());
-
-      pos = lineEnd + 1; // +1 for newline character
+// The structured result does not carry source positions. Compare the original lines
+// only in side-by-side mode so each mark refers to an actual editable line.
+function compareLines(left: EditorView, right: EditorView, stats: HTMLElement): void {
+  const chunks = diffLines(left.state.doc.toString(), right.state.doc.toString(), {timeout: 80});
+  const before = new Map<number, Change>();
+  const after = new Map<number, Change>();
+  if (chunks === undefined) {
+    stats.textContent = "Use result pane for large changes";
+    decorate(left, before);
+    decorate(right, after);
+    return;
+  }
+  let i = 1, j = 1, changed = 0, paired = 0;
+  for (const [n, chunk] of chunks.entries()) {
+    if (chunk.removed) {
+      const next = chunks.at(n + 1);
+      paired = next !== undefined && next.added ? Math.min(next.count, chunk.count) : 0;
+      changed += paired;
+      markLines(before, i, paired, "~");
+      markLines(before, i + paired, chunk.count - paired, "-");
+      markLines(after, j, paired, "~");
+      i += chunk.count;
+    } else if (chunk.added) {
+      markLines(after, j + paired, chunk.count - paired, "+");
+      paired = 0;
+      j += chunk.count;
+    } else {
+      i += chunk.count;
+      j += chunk.count;
     }
   }
-
-  return builder.finish();
+  showCounts(stats, after.size - changed, before.size - changed, changed);
+  decorate(left, before);
+  decorate(right, after);
 }
 
-const diffHighlightExtension = EditorView.decorations.of(diffHighlighting);
-
-type Request = {kind: t.Kind.DIFF} & t.DiffRequest;
-
-type EditorDiffProps = {
-  value: string | null,
-  on: { update: (value: string) => void },
-  class?: string,
-  style?: Partial<CSSStyleDeclaration>,
-  language?: "json" | "text",
-};
-
-function EditorDiff(props: EditorDiffProps) {
-  const el = m("div", {
-    class: props.class,
-    style: props.style ?? {},
-  });
-
-  const updateListener = ViewPlugin.fromClass(class {
-    update(update: ViewUpdate) {
-      if (update.docChanged) {
-        props.on.update(update.state.doc.toString());
-      }
-    }
-  });
-
-  const extensions = [
-    ...defaultExtensions,
-    ...defaultEditorExtensions(() => {}),
-    updateListener,
-    json(), // Always use JSON highlighting for DIFF inputs
-  ];
-
-  const editor = new EditorView({
-    parent: el,
-    state: EditorState.create({
-      doc: props.value ?? "",
-      extensions,
-    }),
-  });
-
-  return {el, editor};
+function showResult(editor: EditorView, response: t.DiffResponse, stats: HTMLElement): void {
+  const lines = new Map<number, Change>();
+  for (const [index, line] of response.diff.split("\n").entries()) {
+    const symbol = line.trimStart()[0];
+    if (symbol === "+" || symbol === "-" || symbol === "~")
+      lines.set(index + 1, symbol);
+  }
+  editor.dispatch({changes: {from: 0, to: editor.state.doc.length, insert: response.diff}});
+  decorate(editor, lines);
+  const [added, removed, changed] = response.stats.split(", ").map(n => parseInt(n, 10));
+  showCounts(stats, added, removed, changed);
 }
 
-export default requestViewer(({el, show_request, update, unmounts}) => {
-  const el_error = errorBanner();
-
-  let id: t.RequestID | undefined = undefined;
-  let diffEditor: EditorView | null = null;
-
-  let updateTimeout: number | null = null;
-  // Teardown order mirrors the old unmount(): drop the pending debounce first
-  unmounts.push(() => {
-    if (updateTimeout !== null) {
-      window.clearTimeout(updateTimeout);
-    }
-  });
-
-  const update_diff = () => {
-    if (id === undefined) return;
-
-    if (updateTimeout !== null) {
-      window.clearTimeout(updateTimeout);
-    }
-
-    updateTimeout = window.setTimeout(() => {
-      api.requestPerform(requireNonNull(id)).then(res => {
-        if (res.kind === "err") {
-          el_error.textContent = `Could not compute diff: ${res.value}`;
-          el_error.style.display = "block";
-        } else {
-          el_error.style.display = "none";
-          const response = res.value.response as t.DiffResponse;
-
-          if (diffEditor !== null) {
-            diffEditor.dispatch({
-              changes: {
-                from: 0,
-                to: diffEditor.state.doc.length,
-                insert: response.diff,
-              },
-            });
-          }
-        }
-      }).catch(alert);
-    }, 500); // 500ms debounce
-  };
-
-  return {
-    loaded: (r: t.Request) => {
-      const request = r as Request;
-      id = r.id;
-
-      const {el: el_editor_left, editor: editor_left} = EditorDiff({
-        value: request.left,
-        on: {
-          update: async (left: string) => {
-            await update({left});
-            update_diff();
-          },
-        },
-        class: "h100",
-        style: {minHeight: "0"},
-      });
-      unmounts.push(() => editor_left.destroy());
-
-      const {el: el_editor_right, editor: editor_right} = EditorDiff({
-        value: request.right,
-        on: {
-          update: async (right: string) => {
-            await update({right});
-            update_diff();
-          },
-        },
-        class: "h100",
-        style: {minHeight: "0"},
-      });
-      unmounts.push(() => editor_right.destroy());
-
-      const leftSplit = NSplit(el_editor_left, el_editor_right, {direction: "vertical"});
-      unmounts.push(() => leftSplit.unmount());
-
-      const el_diff_container = m("div", {
-        class: "h100",
-        style: {minHeight: "0"},
-      });
-
-      const diffExtensions = [
-        ...defaultExtensions,
-        ...defaultEditorExtensions(() => {}),
-        EditorState.readOnly.of(true),
-        diffHighlightExtension,
-      ];
-
-      diffEditor = new EditorView({
-        parent: el_diff_container,
+export default requestViewer(({el, show_request, update, unmounts}) => ({
+  loaded(request) {
+    if (request.kind !== t.Kind.DIFF)
+      return;
+    const error = errorBanner();
+    const stats = m("output");
+    const editors = m("div", {class: pane});
+    let resultMode = true;
+    let revision = 0;
+    let timer: number | undefined;
+    let closed = false;
+    const input = (side: "left" | "right") => {
+      const host = m("div", {class: "h100"});
+      const editor = new EditorView({
+        parent: host,
         state: EditorState.create({
-          doc: "",
-          extensions: diffExtensions,
+          doc: request[side],
+          extensions: [
+            ...defaultExtensions,
+            ...defaultEditorExtensions(async value => {
+              await update({[side]: value});
+              if (!closed)
+                schedule();
+            }),
+            highlights, json(),
+          ],
         }),
       });
-      unmounts.push(() => diffEditor?.destroy());
+      unmounts.push(() => editor.destroy());
+      return {editor, element: NCopyable(host, () => editor.state.doc.toString())};
+    };
+    const left = input("left"), right = input("right");
+    const out = m("div", {class: "h100"});
+    const result = new EditorView({
+      parent: out,
+      state: EditorState.create({
+        extensions: [...defaultExtensions, lineNumbers(), EditorState.readOnly.of(true), highlights],
+      }),
+    });
+    const output = NCopyable(out, () => result.state.doc.toString());
+    const toggleIcon = s("path", {});
+    const toggle = m("button", {
+      onclick: () => {
+        resultMode = !resultMode;
+        layout();
+      },
+    }, s("svg", {width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 1.8}, toggleIcon));
+    const inputHost = m("div", {class: "h100"});
+    const main = NSplit(inputHost, output, {direction: "horizontal"});
+    editors.append(main.element);
+    let pair: ReturnType<typeof NSplit> | undefined;
+    let lastComparison: boolean | undefined;
+    let lastLayout: boolean | undefined;
 
-      const mainSplit = NSplit(leftSplit.element, el_diff_container, {direction: "horizontal"});
-      unmounts.push(() => mainSplit.unmount());
-      unmounts.push(show_request.sub(function*() {
-        while (true) {
-          const show_request = yield;
-          mainSplit.leftVisible = show_request;
-        }
-      }()));
+    async function compare(token: number): Promise<void> {
+      if (!resultMode && show_request.value) {
+        compareLines(left.editor, right.editor, stats);
+        return;
+      }
+      const response = await api.requestPerform(request.id);
+      if (token !== revision || closed)
+        return;
+      if (response.kind === "err") {
+        error.textContent = `Could not compute diff: ${response.value}`;
+        error.style.display = "block";
+      } else if (response.value.kind === t.Kind.DIFF) {
+        error.style.display = "none";
+        showResult(result, response.value.response, stats);
+      }
+    }
 
-      const container = m("div", {class: "h100", style: {display: "flex", flexDirection: "column", minHeight: "0"}},
-        el_error,
-        mainSplit.element,
-      );
+    function schedule(): void {
+      const token = ++revision;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => compare(token), 500);
+    }
 
-      el.replaceChildren(container);
-      update_diff();
-    },
+    function layout(): void {
+      toggle.disabled = !show_request.value;
+      if (lastLayout !== resultMode) {
+        toggle.title = resultMode ? "Compare side by side" : "Show result pane";
+        toggle.setAttribute("aria-pressed", String(resultMode));
+        toggleIcon.setAttribute("d", resultMode ? "M3 4h18v16H3zM12 4v16" : "M3 4h18v16H3zM12 4v16M3 12h9");
+        pair?.unmount();
+        pair = NSplit(left.element, right.element, {direction: resultMode ? "vertical" : "horizontal"});
+        inputHost.replaceChildren(pair.element);
+        lastLayout = resultMode;
+      }
 
-    push_history_entry(_he: t.HistoryEntry) {
-      // No history storage for DIFF plugin
-    },
-  };
-});
+      // Never hide both sides, including the transition from side-by-side to result only.
+      if (show_request.value) {
+        main.leftVisible = true;
+        main.rightVisible = resultMode;
+      } else {
+        main.rightVisible = true;
+        main.leftVisible = false;
+      }
+      const showResult = resultMode || !show_request.value;
+      if (lastComparison === showResult)
+        return;
+      if (lastComparison === false && resultMode) {
+        decorate(left.editor, new Map());
+        decorate(right.editor, new Map());
+      }
+      lastComparison = showResult;
+      error.style.display = "none";
+      schedule();
+    }
+
+    unmounts.push(show_request.sub(function*() {
+      while (true) {
+        yield;
+        layout();
+      }
+    }()));
+    unmounts.push(() => {
+      closed = true;
+      window.clearTimeout(timer);
+      pair?.unmount();
+      main.unmount();
+      result.destroy();
+    });
+    el.replaceChildren(m("div", {class: ["h100", container]},
+      m("div", {class: toolbar}, toggle, stats), error, editors,
+    ));
+  },
+  push_history_entry() {},
+}));

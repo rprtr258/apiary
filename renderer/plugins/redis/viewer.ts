@@ -1,12 +1,14 @@
 import * as t from "@/types.ts";
+import {glyph} from "../../components/icons.ts";
 import NButton from "../../components/button.ts";
 import {NInputGroup, NInput} from "../../components/input.ts";
 import {NEmpty} from "../../components/dataview.ts";
 import {NSplit} from "../../components/layout.ts";
-import ViewJSON from "../../components/ViewJSON.ts";
+import {NCopyable} from "../../components/copy.ts";
+import ViewJSON, {NEmptyResponse, NResponseError} from "../../components/ViewJSON.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
 import {useRequest} from "../../hooks/useRequest.ts";
-import {m, Signal, signal} from "../../lib/utils.ts";
+import {m, Signal} from "../../lib/utils.ts";
 import {columnFrame} from "../frames.ts";
 
 type Request = {kind: t.Kind.REDIS} & t.RedisRequest;
@@ -21,21 +23,20 @@ export default function(
 ): {
   loaded(r: t.Request): void,
   push_history_entry(he: t.HistoryEntry): void,
+  performError(message: string): void,
   unmount(): void,
 } {
   el.append(NEmpty({description: "Loading request..."}));
-  const el_empty_response = NEmpty({description: "Send request to see the response."});
 
   const el_send = NButton({
     primary: true,
     on: {click: on.send},
     disabled: false,
-  }, "Send");
+  }, glyph("play", 14), "Send");
   const requestHook = useRequest<t.RedisRequest>({initialRequest: {
     dsn: "",
     query: "",
   }, on: {update: on.update}});
-  const response = signal<t.RedisResponse | undefined>(undefined);
   const dsnInput = NInput({
     style: {
       flexGrow: "1",
@@ -55,30 +56,10 @@ export default function(
       // TODO: query editor not re-synced on failed persist (EditorJSON exposes no update API)
     });
   }
-  const el_response = m("div", {class: "h100"});
-  unmounts.push(response.sub(function*() {
-    let is_empty = false; // NOTE: to trigger first call to set it to true
-    while (true) {
-      const r = yield;
-      if (r === undefined) {
-        if (!is_empty) {
-          el_response.replaceChildren(el_empty_response);
-          is_empty = true;
-        }
-        continue;
-      }
-
-      el_view_response_body.update(r.response);
-      if (is_empty) {
-        el_response.replaceChildren(el_view_response_body.el);
-        is_empty = false;
-      }
-    }
-  }()));
-
+  const el_response = m("div", {class: "h100"}, NEmptyResponse());
   const el_input_group = NInputGroup({style: {
     display: "grid",
-    gridTemplateColumns: "11fr 1fr",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
   }}, dsnInput, el_send.el);
 
   return {
@@ -94,12 +75,20 @@ export default function(
       });
       unmounts.push(destroy);
 
-      const split = NSplit(el_editor_json, el_response, {direction: "horizontal"});
+      const input = NCopyable(el_editor_json, () => requestHook.requestSignal.value.query);
+      const split = NSplit(input, el_response, {direction: "horizontal", style: {minHeight: "0"}});
       unmounts.push(() => split.unmount());
       columnFrame({el, inputGroup: el_input_group, split, show_request, unmounts});
     },
     push_history_entry(he: t.HistoryEntry) {
-      response.value = he.response as t.RedisResponse;
+      if (he.kind !== t.Kind.REDIS)
+        return;
+      el_view_response_body.update(he.response.response);
+      if (el_response.firstChild !== el_view_response_body.el)
+        el_response.replaceChildren(el_view_response_body.el);
+    },
+    performError(message) {
+      el_response.replaceChildren(NResponseError(message));
     },
     unmount() {
       for (const unmount of unmounts) {

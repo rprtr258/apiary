@@ -8,10 +8,11 @@ export function localKeys(element: HTMLElement): Mousetrap.MousetrapInstance {
   return keys;
 }
 
-export function appKeys(blocked: () => boolean) {
+export function appKeys(blocked: () => boolean, accepts?: (target: Element, key: string) => boolean) {
   const keys = new Mousetrap();
   // CodeMirror uses contenteditable and needs the app shortcuts, including send.
-  keys.stopCallback = (_, target) => target.tagName === "INPUT" || target.tagName === "TEXTAREA";
+  keys.stopCallback = (_, target, combo) =>
+    accepts !== undefined ? !accepts(target, combo) : target.tagName === "INPUT" || target.tagName === "TEXTAREA";
   return (combo: string, run: () => void, guard = blocked) => {
     keys.bind(combo, e => {
       e.preventDefault();

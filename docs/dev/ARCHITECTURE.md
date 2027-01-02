@@ -138,6 +138,8 @@ Per-kind localStorage record of the connection fields (HTTP `url`, SQL/SQLSource
 
 `settings` signal (null until first `Settings.Get`) plus `loadSettings`/`updateSettings`. The settings tab is not a request Kind: it is the `SETTINGS_TAB` layout componentType (persisted in saved layouts like any tab, so it restores on restart), opened at most once via `store.openSettings()` (focus existing or create) from the sidebar gear, the command palette and `Ctrl+,`, registered as a factory in `App.ts` next to `REQUEST_TAB`.
 
+Renderer appearance preferences live under `appearance` in the Electron profile's local storage. The accent tints the shared CSS variables. Explorer markers, editor size and the optional shortcut bar update in place. The top toolbar stays visible in both shortcut modes. Opening the request picker reads cached source children through `Item.cached` without starting network requests.
+
 ### Frontend: App
 
 **File**: `renderer/App.ts`

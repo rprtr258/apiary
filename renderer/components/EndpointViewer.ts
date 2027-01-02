@@ -14,7 +14,7 @@ export type EndpointViewerProps = {
 export default function EndpointViewer(
   container: Container,
   {sourceID, endpointInfo}: EndpointViewerProps,
-): HTTPRequestViewResult {
+): void {
   const el: HTMLElement = container.element;
 
   const loadEndpointData = async (): Promise<{
@@ -53,7 +53,15 @@ export default function EndpointViewer(
 
   let httpRequestView: HTTPRequestViewResult | null = null;
 
+  let closed = false;
+  container.on.destroy = () => {
+    closed = true;
+    httpRequestView?.unmount();
+    httpRequestView = null;
+  };
   loadEndpointData().then(({exampleRequest, schema, serverUrl}) => {
+    if (closed)
+      return;
     httpRequestView = HTTPRequestView(el, {
       initialRequest: exampleRequest,
       showRequest: signal(true),
@@ -61,6 +69,7 @@ export default function EndpointViewer(
       endpoint: {
         baseUrl: serverUrl,
         path: endpointInfo.path,
+        info: endpointInfo,
         pathParams: endpointInfo.parameters.filter(p => p.in === "path"),
         queryParams: endpointInfo.parameters.filter(p => p.in === "query"),
       },
@@ -76,19 +85,9 @@ export default function EndpointViewer(
       request: exampleRequest,
     });
   }).catch((error: unknown) => {
+    if (closed)
+      return;
     const message = error instanceof Error ? error.message : String(error);
     el.replaceChildren(m("div", {class: "h100", style: {color: "var(--err)"}}, `Error: ${message}`));
   });
-
-  return {
-    loaded(r: {request: t.HTTPRequest}) {
-      httpRequestView?.loaded(r);
-    },
-    push_history_entry(he: t.HistoryEntry) {
-      httpRequestView?.push_history_entry(he);
-    },
-    unmount() {
-      httpRequestView?.unmount();
-    },
-  };
 }

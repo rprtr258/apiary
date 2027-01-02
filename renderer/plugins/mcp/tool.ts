@@ -8,13 +8,13 @@ import {generateExampleFromSchema} from "@/example.ts";
 import {api} from "../../api.ts";
 import {m} from "../../lib/utils.ts";
 import EditorJSON from "../../components/EditorJSON.ts";
-import ViewJSON from "../../components/ViewJSON.ts";
+import ViewJSON, {NEmptyResponse} from "../../components/ViewJSON.ts";
 import NButton from "../../components/button.ts";
-import {NInputGroup} from "../../components/input.ts";
-import {Modal, NSplit} from "../../components/layout.ts";
+import {NTabs, NSplit} from "../../components/layout.ts";
 import {Container} from "../../layout/manager.ts";
-import {NIcon} from "../../components/dataview.ts";
-import {QuestionCircleOutlined} from "../../components/icons.ts";
+import {css} from "../../lib/styles.ts";
+import {NCopyable} from "../../components/copy.ts";
+import {mcpFrame, mcpText} from "./frame.ts";
 import {StateMCPItem} from "./item.ts";
 
 // Prompt arguments as a synthetic JSON schema so the editor gets the same
@@ -117,12 +117,13 @@ function promptCompletions(sourceID: string, prompt: t.MCPPrompt): CompletionSou
   };
 }
 
+const resultStats = css("display: flex; align-items: center; gap: 8px; padding-inline: 10px; white-space: nowrap; color: var(--faint); font-size: 12px;");
+
 export default function ToolViewer(
   container: Container,
   {sourceID, item}: StateMCPItem,
 ): void {
   const el: HTMLElement = container.element;
-  el.style.overflow = "hidden";
   const unmounts: (() => void)[] = [];
 
   const schema = item.kind === "prompt" ? promptSchema(item) : item.inputSchema;
@@ -137,84 +138,64 @@ export default function ToolViewer(
   });
   unmounts.push(destroy);
 
-  const view = ViewJSON(JSON.stringify({status: "waiting"}, null, 2));
+  const view = ViewJSON("");
   unmounts.push(() => view.unmount());
+  const stats = m("div", {class: resultStats});
+  const result = m("div", {class: "h100"}, NEmptyResponse());
+  const resultTabs = NTabs({tabs: [{name: "Result", elem: result}], trailing: stats});
 
+  function display(value: unknown, status: string, duration?: number): void {
+    stats.replaceChildren(m("span", {style: {color: status === "Success" ? "var(--ok)" : "var(--err)"}}, status));
+    if (duration !== undefined)
+      stats.append(`${duration} ms`);
+    if (result.firstChild !== view.el)
+      result.replaceChildren(view.el);
+    view.update(JSON.stringify(value, null, 2));
+  }
+
+  let generation = 0;
   async function send() {
-    const parsed: t.JSONValue = (() => {
-      const raw = args.trim();
-      if (raw === "")
-        return null;
-
-      try {
-        return JSON.parse(raw) as t.JSONValue;
-      } catch (e) {
-        view.update(JSON.stringify({error: e instanceof Error ? e.message : String(e)}, null, 2));
-      }
-      return null;
-    })();
-    view.update(JSON.stringify({status: "calling"}, null, 2));
+    const current = ++generation;
+    let parsed: t.JSONValue;
+    try {
+      parsed = args.trim() === "" ? null : JSON.parse(args) as t.JSONValue;
+    } catch (e) {
+      display({error: e instanceof Error ? e.message : String(e)}, "Invalid JSON");
+      return;
+    }
+    const start = performance.now();
+    stats.textContent = "Calling…";
     const res = item.kind === "prompt"
       ? await api.mcpCallPrompt(sourceID, item.name, parsed)
       : await api.mcpCallTool(sourceID, item.name, parsed);
-    if (res.kind === "err") {
-      view.update(JSON.stringify({error: String(res.value)}, null, 2));
+    if (current !== generation)
       return;
-    }
-    view.update(JSON.stringify(res.value, null, 2));
-  };
+    const duration = Math.round(performance.now() - start);
+    if (res.kind === "err")
+      display({error: String(res.value)}, "Error", duration);
+    else if (item.kind === "tool" && typeof res.value === "object" && res.value !== null && "isError" in res.value && res.value.isError === true)
+      display(res.value, "Error", duration);
+    else
+      display(res.value, "Success", duration);
+  }
 
+  const prompt = item.kind === "prompt";
   const sendButton = NButton({
     primary: true,
     on: {click: send},
-  }, "Send");
+  }, prompt ? "Get prompt" : "Call tool");
 
-  const infoModal = Modal({
-    title: item.name,
-    children: [m("div", {style: {whiteSpace: "pre-wrap", overflow: "auto", maxHeight: "60vh"}}, item.description)],
-    buttons: [{id: "close", text: "Close"}],
-    on: {close: (id?: string) => {
-      if (id === "close") infoModal.display = false;
-    }},
-  });
-  // Override the fixed 20% height from style_modal so the modal fits its content.
-  Object.assign((infoModal.element.firstElementChild as HTMLElement).style, {
-    height: "auto",
-    maxHeight: "80vh",
-    width: "50%",
-  });
-
-  const infoButton = m("span", {
-    title: "Show description",
-    style: {cursor: "pointer", display: "inline-flex", alignItems: "center", color: "var(--faint)"},
-    onclick: () => {infoModal.display = true;},
-  }, NIcon({component: QuestionCircleOutlined}));
-
-  const header = NInputGroup(
-    {style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 10fr 1fr",
-    }},
-    infoButton,
-    m("h3", {style: {margin: "0", minWidth: "0"}}, item.name),
-    sendButton.el,
-  );
-
-  const split = NSplit(editor, view.el, {
-    direction: "horizontal",
-    sizes: ["1fr", "1fr"],
-  });
+  const request = NTabs({tabs: [
+    {name: "Arguments", elem: NCopyable(editor, () => args)},
+    {name: "Schema", elem: mcpText(JSON.stringify(schema, null, 2), true)},
+    ...(item.description === "" ? [] : [{name: "Description", elem: mcpText(item.description)}]),
+  ]});
+  const split = NSplit(request, resultTabs, {direction: "vertical", sizes: ["45fr", "55fr"]});
   unmounts.push(() => split.unmount());
-
-  el.replaceChildren(
-    m("div", {class: "h100", style: {display: "flex", flexDirection: "column"}},
-      header,
-      m("div", {style: {flexGrow: "1", minHeight: "0"}}, split.element),
-    ),
-    infoModal.element,
-  );
+  el.replaceChildren(mcpFrame(sourceID, prompt ? "prompts/get" : "tools/call", item.name, sendButton.el, split.element));
 
   container.on.destroy = () => {
+    generation++;
     for (const unmount of unmounts) {
       unmount();
     }

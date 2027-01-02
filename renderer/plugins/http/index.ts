@@ -6,12 +6,7 @@ import {ContentCopyFilled} from "../../components/icons.ts";
 import {MenuOption, Plugin} from "../types.ts";
 import {eyeTabModifier} from "../tab.ts";
 import RequestHTTP from "./viewer.ts";
-
-function httpToCurl({url, method, body, headers}: t.HTTPRequest): string {
-  const headersStr = headers.length > 0 ? " " + headers.map(({key, value}) => `-H "${key}: ${value}"`).join(" ") : "";
-  const bodyStr = body !== "" ? ` -d '${body}'` : "";
-  return `curl -X ${method} ${url}${headersStr}${bodyStr}`;
-}
+import {httpToCurl} from "../../components/HTTPRequestView.ts";
 
 const copyAsCurl = (id: t.RequestID): MenuOption => ({
   label: "Copy as curl",

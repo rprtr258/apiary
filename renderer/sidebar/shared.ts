@@ -27,9 +27,9 @@ function Dropdown() {
     background: "var(--pane)",
     color: "var(--ink)",
     border: "1px solid var(--hair)",
-    borderRadius: "8px",
+    borderRadius: "2px",
     boxShadow: "0 2px 8px rgba(0,0,0,0.5)",
-    minWidth: "120px",
+    minWidth: "185px",
   }});
   open.sub(function*() {while(true) setDisplay(el, yield);}());
   // capture-phase pointerdown, not click: sidebar items stopPropagation() on

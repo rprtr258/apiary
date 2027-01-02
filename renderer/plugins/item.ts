@@ -15,6 +15,12 @@ export type Item = {
   key: string, // pure identity, never parsed for structure; folders are explicit via children
   label: string,
   badge?: ItemBadge,
+  section?: "grid" | "wrench" | "terminal" | "file",
+  itemKey?: string,
+  tooltip?: string,
+  empty?: boolean,
+  cached?(): Item[], // palette lookups must not trigger listings or connect to a source
+
   onOpen?(): void, // click action; closure captures (sourceID, item data, itemKey)
   children?(): Item[], // lazy thunk; listing thunks fire staleness-guarded fetches and return the current items
   loading?(): boolean, // listing in flight — drives "Loading..." placeholders and the request-row pulse

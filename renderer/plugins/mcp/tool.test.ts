@@ -1,9 +1,40 @@
-import {describe, test, expect} from "bun:test";
+import {describe, test, expect, spyOn} from "bun:test";
 import {EditorState} from "@codemirror/state";
 import {json} from "@codemirror/lang-json";
 import {ensureSyntaxTree} from "@codemirror/language";
 import {none} from "@/option.ts";
-import {promptArgAt} from "./tool.ts";
+import {ok} from "@/result.ts";
+import {api} from "../../api.ts";
+import ToolViewer, {promptArgAt} from "./tool.ts";
+
+test("MCP tool errors keep the returned content and do not report success", async () => {
+  const element = document.createElement("div");
+  const container = {element, on: {show: () => {}, tab: () => {}, destroy: () => {}}};
+  const call = spyOn(api, "mcpCallTool").mockResolvedValue(ok({isError: true, content: [{type: "text", text: "Unknown order"}]}));
+  try {
+    ToolViewer(container, {
+      sourceID: "source", itemKey: "Tools/find",
+      item: {kind: "tool", name: "find", description: "", inputSchema: {type: "object", properties: {}}},
+    });
+    const button = Array.from(element.querySelectorAll("button")).find(el => el.textContent.endsWith("Call tool"));
+    const rendered = new Promise<void>(resolve => {
+      const observer = new MutationObserver(() => {
+        if (element.textContent.includes("Unknown order")) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(element, {childList: true, subtree: true});
+    });
+    button?.click();
+    await rendered;
+    expect(element.textContent).toContain("Error");
+    expect(element.textContent).not.toContain("Success");
+  } finally {
+    container.on.destroy();
+    call.mockRestore();
+  }
+});
 
 function argAt(text: string, pos: number): ReturnType<typeof promptArgAt> {
   // The initial parse of a fresh EditorState has a small wall-clock budget and

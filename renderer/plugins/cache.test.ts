@@ -86,6 +86,25 @@ describe("createSourceCache", () => {
     expect(isStale(cache, "a")).toBe(false);
   });
 
+  test("a listing from the old connection cannot repopulate a dropped cache", async () => {
+    const cache = testCache(async () => ok(["old"]));
+    const pending = cache.fetch("a");
+    await Promise.resolve();
+    cache.drop("a");
+    await pending;
+    expect(cache.get("a")).toBeUndefined();
+    expect(isStale(cache, "a")).toBe(true);
+  });
+
+  test("a seeded listing wins over a delayed fetch", async () => {
+    const cache = testCache(async () => ok(["old"]));
+    const pending = cache.fetch("a");
+    await Promise.resolve();
+    cache.seed("a", ok(["new"]));
+    await pending;
+    expect(cache.get("a")?.items).toEqual(["new"]);
+  });
+
   test("invalidate drops items and marks the entry in-flight", () => {
     const cache = testCache(() => Promise.resolve(ok(["x"])));
     cache.seed("a", ok(["x"]));

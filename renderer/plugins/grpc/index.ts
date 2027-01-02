@@ -8,5 +8,5 @@ export const grpcPlugin: Plugin = {
   frame: (args) => RequestGRPC(args.el, args.show_request, args.on),
   tabModifiers: [eyeTabModifier],
   viewers: {},
-  root: () => ({key: "", label: "", badge: {label: "GRPC", color: "var(--ok)"}}),
+  root: () => ({key: "", label: "", badge: {label: "gRPC", color: "var(--type)"}}),
 };

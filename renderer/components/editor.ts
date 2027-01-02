@@ -25,6 +25,14 @@ export const defaultExtensions = [
   bracketMatching(),
   highlightSelectionMatches(),
   EditorState.allowMultipleSelections.of(true),
+  EditorView.theme({
+    "&": {backgroundColor: "var(--pane)", color: "var(--ink)"},
+    "&.cm-focused": {outline: "none"},
+    ".cm-scroller": {fontFamily: "var(--mono)", lineHeight: "1.55"},
+    ".cm-gutters": {backgroundColor: "var(--pane)", color: "var(--faint)", border: "none"},
+    ".cm-activeLine, .cm-activeLineGutter": {backgroundColor: "var(--bg2)"},
+    ".cm-cursor": {borderLeftColor: "var(--accent)"},
+  }, {dark: true}),
   githubDark,
   EditorView.lineWrapping,
 ];
@@ -37,6 +45,7 @@ export function defaultEditorExtensions(onChange: (doc: string) => void): Extens
       {key: "Tab", run: indentMore},
     ]),
 
+    EditorView.theme({"&": {fontSize: "var(--editor-size)"}}),
     lineNumbers(),
     highlightActiveLineGutter(),
     history(),

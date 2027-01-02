@@ -8,18 +8,21 @@ import {clamp, m, setDisplay, signal} from "./lib/utils.ts";
 import notification from "./lib/notification.ts";
 import {
   loadRequest, updateLocalstorage, update_request, send,
-  StateRequest, Store, store,
+  StateRequest, Store, store, ViewerState,
 } from "./store.ts";
 import layout from "./layout.ts";
 import {css} from "./lib/styles.ts";
 import {cls} from "./layout/styles.ts";
 import {NInput} from "./components/input.ts";
 import {NModal, NSplit} from "./components/layout.ts";
-import {NEmpty, NTag} from "./components/dataview.ts";
+import {glyph} from "./components/icons.ts";
+import NButton from "./components/button.ts";
+import {renderOption} from "./sidebar/contextMenu.ts";
+import {shortcutBar} from "./components/shortcuts.ts";
 import {CommandPalette, Item} from "./components/CommandPalette.ts";
 import {sidebar, globalDropdown, newRequestKind, newRequestName, renameID, renameInit, renameValue, sidebarHidden} from "./Sidebar.ts";
 import {plugins, pluginsByKind} from "./plugins/index.ts";
-import {sourceBadge} from "./plugins/source.ts";
+import {sourceBadge, sourceRefresh, sourceRefreshable} from "./plugins/source.ts";
 import {loadSettings, settingsView} from "./settings.ts";
 
 function create() {
@@ -58,7 +61,15 @@ function rename() {
 }
 
 const command_bar_new_request_kind_visible = signal(false);
-const command_bar_draft_kind_visible = signal(false);
+let draftsFirst = false;
+let newFolder = "";
+const folderVisible = signal(false);
+const actions = {
+  search: () => {command_bar_open_visible.value = true;},
+  commands: () => {commandBarVisible.value = true;},
+  create: () => {command_bar_new_request_kind_visible.value = true;},
+  folder: () => {folderVisible.value = true;},
+};
 const commandBarVisible = signal(false);
 const command_bar_open_visible = signal(false);
 
@@ -67,15 +78,38 @@ const anyModalIsOpen = () =>
   renameID.value !== undefined ||
   commandBarVisible.value ||
   command_bar_new_request_kind_visible.value ||
-  command_bar_draft_kind_visible.value ||
+  folderVisible.value ||
   command_bar_open_visible.value;
 
 // Pale-gray tab title while the tab's request is a draft; applied to the tab
 // element with a descendant selector so eye/close buttons keep their normal colors
 const draftTabClass = css.raw(` .${cls.tabTitle} { color: var(--faint); }`);
 
+function canRun(id: string | null): boolean {
+  return id !== null && id in store.requests && t.DraftableKinds.has(store.requests[id].kind);
+}
+
+function closeFocused() {
+  // Same contract as the tab close button: closing a focused draft deletes it
+  const focused = layout.instance?.focusedComponentItem;
+  if (focused !== undefined && focused.isSome() && focused.value.componentType === REQUEST_TAB) {
+    const {id} = focused.value.toConfig().componentState as StateRequest;
+    if (store.isDraft(id)) {
+      store.deleteRequest(id).catch(err => console.error(`Failed to delete draft ${id}`, err));
+      return;
+    }
+  }
+  layout.instance?.closeFocused();
+}
+
+function runFocused() {
+  if (canRun(store.requestID()))
+    activeFrameSend?.();
+}
+
 export function getCommandPaletteItems(): Item[] {
   const currentID = store.requestID();
+  const hasTab = currentID !== null || (layout.instance?.focusedComponentItem.isSome() ?? false);
   return [
     {
       label: "Requests",
@@ -87,13 +121,11 @@ export function getCommandPaletteItems(): Item[] {
         },
         {
           label: "Create new directory",
-          perform: () => {
-            // TODO: implement
-          },
+          perform: actions.folder,
         },
         {
           label: "New draft",
-          perform: () => {command_bar_draft_kind_visible.value = true;},
+          perform: () => {draftsFirst = true; actions.create();},
         },
         {
           label: "Open",
@@ -104,11 +136,11 @@ export function getCommandPaletteItems(): Item[] {
           const name = t.pathToName(store.requests[currentID].path);
           const isDraft = store.isDraft(currentID);
           return [
-            {
+            ...(canRun(currentID) ? [{
               label: "Run",
               shortcut: ["Ctrl", "Enter"],
-              perform: () => activeFrameSend?.(),
-            },
+              perform: runFocused,
+            }] : []),
             {
               label: isDraft ? `Save current (${name})` : `Rename current (${name})`,
               shortcut: isDraft ? ["Ctrl", "S"] : ["Ctrl", "R"],
@@ -137,7 +169,7 @@ export function getCommandPaletteItems(): Item[] {
         })() : []),
       ],
     },
-    ...(currentID !== null ? [{
+    ...(hasTab ? [{
       label: "Tabs",
       items: [
         {
@@ -153,7 +185,7 @@ export function getCommandPaletteItems(): Item[] {
         {
           label: "Close tab",
           shortcut: ["Ctrl", "W"],
-          perform: () => layout.instance?.closeFocused(),
+          perform: closeFocused,
         },
         {
           label: "Move tab right",
@@ -167,7 +199,7 @@ export function getCommandPaletteItems(): Item[] {
         },
       ],
     }] : []),
-    ...(currentID !== null ? [{
+    ...(hasTab ? [{
       label: "Layout",
       items: [
         {
@@ -193,6 +225,7 @@ export function getCommandPaletteItems(): Item[] {
       ],
     }] : []),
     {
+      label: "App",
       items: [
         {
           label: `${sidebarHidden.value ? "Show" : "Hide"} sidebar`,
@@ -202,15 +235,8 @@ export function getCommandPaletteItems(): Item[] {
         {
           label: "Command Palette",
           shortcut: ["Ctrl", "Shift", "P"],
-          perform: () => {
-            // TODO: implement
-          },
+          perform: actions.commands,
         },
-      ],
-    },
-    {
-      label: "App",
-      items: [
         {
           label: "Settings",
           shortcut: ["Ctrl", ","],
@@ -237,59 +263,85 @@ commandBarVisible.sub(function*() {
   while (true) mainCommandPalette.visible = yield;
 }());
 
+const kindLabel: Record<t.Kind, string> = {
+  http: "HTTP request", "http-source": "HTTP source", sql: "SQL query", "sql-source": "SQL source",
+  grpc: "gRPC request", redis: "Redis command", jq: "JQ filter", diff: "Diff", md: "Markdown", mcp: "MCP server",
+};
+const mark = css("flex:none; font:700 12px var(--mono); width:43px;");
+const pair = css("display:grid; grid-template-columns:37px 38px; align-items:center; flex:none;", {
+  " > :nth-child(2)": "justify-self:center; font:700 11px var(--mono);",
+});
+function kindMark(kind: t.Kind) {
+  const root = pluginsByKind[kind].root("");
+  const name = root.badge?.label ?? kind;
+  return m("span", {class: mark, style: {color: root.badge?.color}}, name);
+}
 const newRequestKindPalette = CommandPalette({
-  items: () => Kinds.map(kind => ({
-    label: kind,
-    perform: () => {
-      newRequestKind.value = kind;
-    },
-  })),
-  placeholder: "Enter kind of new request",
-  on: {close: () => {command_bar_new_request_kind_visible.value = false;}},
+  initialSearch: () => draftsFirst ? "Draft " : "",
+  items: () => {
+    const folder = newFolder;
+    newFolder = "";
+    return [
+      ...Kinds.map(kind => ({
+        label: kindLabel[kind],
+        keywords: kind,
+        prefix: kindMark(kind),
+        perform: () => {
+          newFolder = folder;
+          newRequestKind.value = kind;
+        },
+      })),
+      ...(folder === "" ? [...t.DraftableKinds].map(kind => ({
+        label: "Draft " + kindLabel[kind],
+        keywords: kind,
+        prefix: kindMark(kind),
+        perform: () => store.createDraft(kind),
+      })) : []),
+    ];
+  },
+  placeholder: "Choose a request type…",
+  on: {close: () => {
+    command_bar_new_request_kind_visible.value = false;
+    draftsFirst = false;
+  }},
 });
 command_bar_new_request_kind_visible.sub(function*() {
   while (true) newRequestKindPalette.visible = yield;
 }());
 
-const newDraftKindPalette = CommandPalette({
-  items: () => [...t.DraftableKinds.values()].map(kind => ({
-    label: kind,
-    perform: () => {
-      store.createDraft(kind);
-    },
-  })),
-  placeholder: "Enter kind of new draft",
-  on: {close: () => {command_bar_draft_kind_visible.value = false;}},
-});
-command_bar_draft_kind_visible.sub(function*() {
-  while (true)
-    newDraftKindPalette.visible = yield;
-}());
-
-export const getOpenRequestItems = (): Item[] => Object
-  .entries(store.requests)
+export const getOpenRequestItems = (): Item[] => Object.entries(store.requests)
   .filter(([id]) => !store.isDraft(id))
-  .map(([id, preview]) => [id, preview, sourceBadge(id)] as const)
-  .map(([id, preview, tag]) => ({
-    label: preview.path, // TODO: preload store.loadedRequests, fix ebanij rot kazino
-    group: preview.kind,
-    prefix: NTag({
-      label: tag.label,
-      color: tag.color,
-      style: {
-        minWidth: "4em",
-        justifyContent: "center",
-        display: "flex",
-        alignItems: "center",
-        fontWeight: "bold",
-      },
-    }),
-    perform: () => store.selectRequest(id),
-  }));
+  .flatMap(([id, preview]) => {
+    const {path, kind} = preview;
+    const prefix = (child?: HTMLElement | SVGSVGElement) =>
+      m("span", {class: pair}, kindMark(kind), child ?? null);
+    const parent: Item = {
+      label: path,
+      name: t.pathToName(path),
+      path: path.split("/").slice(0, -1).filter(Boolean).join(" / "),
+      keywords: kind,
+      prefix: prefix(),
+      perform: () => store.selectRequest(id),
+    };
+    const children = pluginsByKind[kind].root(id).cached?.() ?? [];
+    return [parent, ...children.flatMap((item): Item[] => {
+      if (item.onOpen === undefined)
+        return [];
+      const badge = item.badge;
+      return [{
+        label: item.label,
+        path,
+        keywords: [kind, item.itemKey, badge?.label].join(" "),
+        prefix: prefix(item.section !== undefined ? glyph(item.section, 15) :
+        m("span", {style: {color: badge?.color}}, badge?.label ?? "")),
+        perform: () => item.onOpen?.(),
+      }];
+    })];
+  });
 
 const openRequestPalette = CommandPalette({
   items: getOpenRequestItems,
-  placeholder: "Type or search request id to open",
+  placeholder: "Find a request, table or endpoint…",
   on: {close: () => {command_bar_open_visible.value = false;}},
 });
 command_bar_open_visible.sub(function*() {
@@ -313,13 +365,16 @@ const panelkaFactory = (
   const show_request = signal(true);
 
   let activeTab: Tab | undefined;
+  let closed = false;
   // Send wrapper shared by the frame's Perform button, Ctrl+Enter and the
   // command palette "Run" item: performs and renders the result.
   const onSend = (): Promise<void> => send(id).then(he => {
-    frame.push_history_entry?.(he);
+    if (!closed)
+      frame.push_history_entry?.(he);
   }).catch((e: Error) => {
     notification("error", "Could not perform request", {id, error: e});
-    frame.performError?.(e.message);
+    if (!closed)
+      frame.performError?.(e.message);
   });
   const tab_cleanups: (() => void)[] = [];
   // Layout fires "tab" right after the factory returns, before any "show"/"destroy"
@@ -327,6 +382,8 @@ const panelkaFactory = (
   let draftStyle_unsub: (() => void) | undefined;
   container.on.tab = (tab: Tab): void => {
     activeTab = tab;
+    const tag = sourceBadge(id);
+    tab.element.prepend(m("span", {class: tabMark, style: {color: tag.color}}, tag.label));
     for (const modifier of plugin.tabModifiers ?? []) {
       tab_cleanups.push(modifier(tab, {show_request}));
     }
@@ -355,6 +412,7 @@ const panelkaFactory = (
     activeFrameSend = onSend;
   };
   container.on.destroy = () => {
+    closed = true;
     draftStyle_unsub?.();
     for (const cleanup of tab_cleanups)
       cleanup();
@@ -374,6 +432,8 @@ const panelkaFactory = (
   });
   const frame_unsub = () => frame.unmount();
   loadRequest(id).then(r => {
+    if (closed)
+      return;
     if (r === null) {
       activeTab?.componentItem.close();
       return;
@@ -407,6 +467,8 @@ function stripStaleTabs(config: LayoutConfig, validIds: Set<string>): void {
 // Request panes reference their request by id; item viewers (and any other
 // component) reference their source request by sourceID.
 function isComponentValid(node: LayoutConfigNode, validIds: Set<string>): boolean {
+  if (node.componentType === SETTINGS_TAB)
+    return true;
   const state = node.componentState;
   if (node.componentType === REQUEST_TAB)
     return state === undefined || validIds.has(String(state["id"]));
@@ -438,25 +500,23 @@ export default function(root: HTMLElement) {
   store.fetch().then(() => preApp(root, store));
 }
 
+const workspace = css("height:100%; display:grid; grid-template-rows:minmax(0, 1fr) auto;");
+const mainArea = css("height:100%; overflow:clip; background:var(--bg); color:var(--ink);");
+const emptyState = css("display:flex; height:100%; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--faint);", {
+  " button": "display:flex; align-items:center; gap:6px; padding:7px 12px;",
+});
+const tabMark = css("font:700 10.5px var(--mono); flex:none;");
+
 function preApp(root: HTMLElement, store: Store) {
-  const el_empty_state = NEmpty({
-    status: "info",
-    title: "Pick request",
-    description: "Pick request to view it, edit, send and do other fun things.",
-  });
-
-  const el_layout = m("div", {id: "layoutContainer", style: {height: "100%", width: "100%"}});
-
-  const el_main = m("div",
-    {style: {
-      color: "var(--ink)",
-      backgroundColor: "var(--bg)",
-      overflow: "hidden", // TODO: fix hiding layout element
-    }},
-    el_empty_state,
-    el_layout,
+  const el_empty_state = m("div", {class: emptyState},
+    glyph("newFile", 32),
+    m("span", {}, "Create a request or open one from the sidebar."),
+    NButton({primary: true, on: {click: actions.create}}, glyph("plus", 15), "New request").el,
   );
-  const split = NSplit(sidebar, el_main, {direction: "horizontal", sizes: ["300px", "1fr"], snap: 100});
+  const el_layout = m("div", {id: "layoutContainer", class: "h100"});
+  const el_main = m("div", {class: mainArea}, el_empty_state, el_layout);
+  const explorer = sidebar(actions);
+  const split = NSplit(explorer.el, el_main, {direction: "horizontal", sizes: ["260px", "1fr"], snap: 100});
   const app_container = split.element;
 
   sidebarHidden.sub(function*() {
@@ -470,7 +530,10 @@ function preApp(root: HTMLElement, store: Store) {
 
   layout.init(el_layout, store.layoutConfig, {
     [REQUEST_TAB]: (container, state) => panelkaFactory(container, state as StateRequest),
-    [SETTINGS_TAB]: container => settingsView(container),
+    [SETTINGS_TAB]: container => {
+      container.on.tab = tab => tab.element.prepend(glyph("settings", 14));
+      settingsView(container);
+    },
     ...Object.fromEntries(plugins.flatMap(plugin => Object.entries(plugin.viewers))),
   }, () => {
     update_empty_state();
@@ -485,8 +548,19 @@ function preApp(root: HTMLElement, store: Store) {
     .map(item => (item.toConfig().componentState as StateRequest).id)
     .filter(id => store.isDraft(id));
   store.cleanupDrafts(restoredDraftIDs);
+  const shortcuts = shortcutBar(actions, anyModalIsOpen, runFocused, () => {
+    const focused = layout.instance?.focusedComponentItem;
+    return focused !== undefined && focused.isSome() ? focused.value.element : undefined;
+  });
   const update_empty_state = () => {
-    setDisplay(el_empty_state, layout.instance?.isEmpty ?? false);
+    const empty = layout.instance?.isEmpty ?? false;
+    setDisplay(el_empty_state, empty);
+    setDisplay(el_layout, !empty);
+    const focused = layout.instance?.focusedComponentItem;
+    const tab = focused !== undefined && focused.isSome() ? focused.value : undefined;
+    const state = tab?.state as Partial<StateRequest & ViewerState> | undefined;
+    explorer.select(state?.id ?? state?.sourceID, state?.itemKey);
+    setDisplay(shortcuts.runButton, canRun(state?.id ?? null));
   };
   update_empty_state();
 
@@ -506,9 +580,36 @@ function preApp(root: HTMLElement, store: Store) {
       negative_click: createCancel,
       show: () => {
         inputCreate.focus();
+        inputCreate.setSelectionRange(newFolder.length, inputCreate.value.length);
+        newFolder = "";
       },
     },
   }, inputCreate);
+  const inputFolder = NInput({placeholder: "Folder path", style: {width: "100%"}}).el;
+  const next = () => {
+    const name = inputFolder.value.trim().replace(/\/+$/, "");
+    if (name === "") {
+      folderVisible.value = false;
+      return;
+    }
+    newFolder = name + "/";
+    folderVisible.value = false;
+    actions.create();
+  };
+  const cancel = () => {folderVisible.value = false;};
+  const folderModal = NModal({
+    title: "New folder",
+    text: {positive: "Choose request type", negative: "Cancel"},
+    on: {close: cancel, positive_click: next, negative_click: cancel, show: () => inputFolder.focus()},
+  }, inputFolder, m("p", {style: {marginTop: "8px", color: "var(--faint)"}}, "The folder appears with its first request."));
+  localKeys(inputFolder).bind("enter", next);
+  folderVisible.sub(function*() {
+    while (true) {
+      const value = yield;
+      inputFolder.value = "";
+      folderModal.display = value;
+    }
+  }());
   const inputRename = NInput({
     on: {update: (value: string) => {renameValue.value = value;}},
     style: {width: "100%", boxSizing: "border-box", padding: "0.5em"},
@@ -535,7 +636,11 @@ function preApp(root: HTMLElement, store: Store) {
       }
 
       if (!modalCreate.display) {
-        const newName = new Date().toUTCString();
+        const paths = new Set(Object.values(store.requests).map(request => request.path));
+        const base = newFolder + "Untitled";
+        let newName = base;
+        for (let n = 2; paths.has(newName); n++)
+          newName = base + " " + String(n);
         inputCreate.value = newName;
         newRequestName.value = newName;
         modalCreate.display = true;
@@ -556,8 +661,32 @@ function preApp(root: HTMLElement, store: Store) {
   }());
 
   document.body.appendChild(globalDropdown.el);
+  el_layout.addEventListener("contextmenu", event => {
+    const el = (event.target as Element).closest(".lm_tab");
+    if (el === null)
+      return;
+    const item = Array.from(layout.instance?.tabs() ?? []).find(c => c.tab.element === el);
+    if (item === undefined)
+      return;
+    event.preventDefault();
+    const id = (item.state as Partial<StateRequest> | undefined)?.id;
+    const menu = (label: string, icon: Parameters<typeof glyph>[0], click: () => void) =>
+      renderOption({key: label, label, icon: glyph(icon, 14), on: {click}});
+    const eye = el.querySelector<HTMLElement>("[title='Hide request'], [title='Show request']");
+    const peers = item.parent?.children.filter(c => c !== item && c.componentType === REQUEST_TAB && !store.isDraft((c.state as StateRequest).id)) ?? [];
+    globalDropdown.show([event.clientX, event.clientY], [
+      ...(eye === null ? [] : [menu(eye.title, "sidebar", () => eye.click())]),
+      ...(id !== undefined && sourceRefreshable(id) ? [menu("Refresh", "refresh", () => sourceRefresh(id))] : []),
+      menu("Close tab", "x", () => item.tab.closeEl.click()),
+      ...(peers.length > 0 ? [menu("Close other saved tabs", "collapse", () => {
+        for (const other of peers)
+          other.tab.closeEl.click();
+      })] : []),
+    ]);
+  });
 
   const bind = appKeys(anyModalIsOpen);
+  bind("ctrl+k", actions.commands);
   bind("ctrl+shift+p", () => commandBarVisible.update(v => !v));
   bind("ctrl+p", () => command_bar_open_visible.update(v => !v));
   bind("ctrl+n", () => {command_bar_new_request_kind_visible.value = true;});
@@ -577,29 +706,16 @@ function preApp(root: HTMLElement, store: Store) {
     renameInit(currentID);
   });
   bind("esc", () => {
-    if (commandBarVisible.value || command_bar_new_request_kind_visible.value || command_bar_draft_kind_visible.value || command_bar_open_visible.value)
+    if (folderVisible.value) {cancel(); return;}
+    if (commandBarVisible.value || command_bar_new_request_kind_visible.value || command_bar_open_visible.value)
       return;
     if (newRequestName.value === undefined && renameID.value === undefined)
       return;
     renameCancel();
     createCancel();
   }, () => false);
-  bind("ctrl+enter", () => {
-    if (store.requestID() !== null)
-      activeFrameSend?.();
-  });
-  bind("ctrl+w", () => {
-    // Same contract as the tab close button: closing a focused draft deletes it
-    const focused = layout.instance?.focusedComponentItem;
-    if (focused !== undefined && focused.isSome() && focused.value.componentType === REQUEST_TAB) {
-      const {id} = focused.value.toConfig().componentState as StateRequest;
-      if (store.isDraft(id)) {
-        store.deleteRequest(id).catch(err => console.error(`Failed to delete draft ${id}`, err));
-        return;
-      }
-    }
-    layout.instance?.closeFocused();
-  });
+  bind("ctrl+enter", runFocused);
+  bind("ctrl+w", closeFocused);
   bind("ctrl+pagedown", () => store.navigateToTab("next"));
   bind("ctrl+pageup", () => store.navigateToTab("prev"));
   bind("ctrl+shift+pagedown", () => store.moveTab("right"));
@@ -613,17 +729,15 @@ function preApp(root: HTMLElement, store: Store) {
 
   root.append(m("div",
     {
-      class: "h100",
-      style: {
-        width: "100%",
-      },
+      class: workspace,
     },
     modalCreate.element,
     modalRename.element,
     mainCommandPalette.el,
     newRequestKindPalette.el,
-    newDraftKindPalette.el,
+    folderModal.element,
     openRequestPalette.el,
     app_container,
+    shortcuts.footer,
   ));
 };

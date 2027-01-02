@@ -26,10 +26,15 @@ function materializeNode(id: t.RequestID, kind: string, path: string[], item: It
   const option: TreeOption = {
     key,
     label: item.label,
+    ...(item.section !== undefined ? {section: item.section} : {}),
+    ...(item.tooltip !== undefined ? {tooltip: item.tooltip} : {}),
+    ...(item.itemKey !== undefined ? {itemKey: item.itemKey} : {}),
     // Virtual items have no backing db record to rename
     draggable: false,
     ...(item.badge !== undefined ? {tag: item.badge} : {}),
   };
+  if (item.empty === true)
+    return {...option, disabled: true};
   if (item.children === undefined)
     return option;
   // Folder: thunks run only along expanded paths — collapsed folders keep an
