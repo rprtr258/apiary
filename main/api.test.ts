@@ -3,7 +3,6 @@ import {describe, test, expect, mock, beforeEach, spyOn} from "bun:test";
 import * as t from "@/types.ts";
 import {Create, CreateDraft, Delete, DeleteDir, Duplicate, HTTPSource, List, Move, Rename, resolveSQLRequest} from "./api.ts";
 import {load, setDBPath, flushSave} from "./db.ts";
-import * as http from "./database/http.ts";
 import v2 from "./db.v2.ts";
 
 // In-memory filesystem so load()/save() round-trip without touching disk.
@@ -88,7 +87,7 @@ describe("Duplicate", () => {
   });
 });
 
-describe("HTTPSource.GenerateExampleRequest", () => {
+describe("HTTPSource", () => {
   beforeEach(() => {
     files["db.json"] = Buffer.from(JSON.stringify({
       ...db_seed,
@@ -102,20 +101,10 @@ describe("HTTPSource.GenerateExampleRequest", () => {
             info: {title: "t", version: "0"},
             paths: {"/pets": {get: {responses: {}}}},
           }),
-          auth: {type: "none"},
+          auth: {type: "oauth", token: "secret"},
         },
       },
     }));
-  });
-
-  test("an explicitly cleared header list overrides endpoint defaults", async () => {
-    const send = spyOn(http, "send").mockResolvedValue({code: 200, body: "", headers: []});
-    try {
-      await HTTPSource.PerformVirtualEndpoint("src", {method: "GET", path: "/pets"}, {headers: []});
-      expect(send.mock.calls[0][0].headers).toEqual([]);
-    } finally {
-      send.mockRestore();
-    }
   });
 
   test("throws for endpoint missing from the schema", async () => {
@@ -127,6 +116,23 @@ describe("HTTPSource.GenerateExampleRequest", () => {
     const example = await HTTPSource.GenerateExampleRequest("src", {method: "GET", path: "/pets"});
     expect(example.method).toBe("GET");
     expect(example.url).toBe("https://api.example.com/pets");
+    expect(example.headers).toContainEqual({key: "Authorization", value: "Bearer secret"});
+  });
+
+  test("sends the edited headers and returns Date timestamps over structured clone", async () => {
+    const example = await HTTPSource.GenerateExampleRequest("src", {method: "GET", path: "/pets"});
+    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(new Response("OK"));
+    try {
+      const request = {...example, headers: []};
+      const entry = structuredClone(await HTTPSource.PerformVirtualEndpoint("src", request));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(new Headers(fetch.mock.calls[0][1]?.headers).has("Authorization")).toBe(false);
+      expect(entry.request).toEqual(request);
+      expect(entry.sent_at).toBeInstanceOf(Date);
+      expect(entry.received_at).toBeInstanceOf(Date);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 });
 

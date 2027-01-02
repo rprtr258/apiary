@@ -114,8 +114,7 @@ ipcMain.handle("SQLSource.UpdateTableRows", (_, id: string, tableName: string, p
 ipcMain.handle("SQLSource.BuildTableUpdate", (_, id: string, tableName: string, pkColumns: string[], updates: t.CellUpdate[]) => api.SQLSource.BuildTableUpdate(id, tableName, pkColumns, updates));
 ipcMain.handle("HTTPSource.ListEndpoints", (_, id: string) => api.HTTPSource.ListEndpoints(id));
 ipcMain.handle("HTTPSource.GenerateExampleRequest", (_, id: string, key: t.EndpointKey) => api.HTTPSource.GenerateExampleRequest(id, key));
-ipcMain.handle("HTTPSource.PerformVirtualEndpoint", (_, sourceID: string, key: t.EndpointKey, request: t.HTTPRequest) => api.HTTPSource.PerformVirtualEndpoint(sourceID, key, request));
-ipcMain.handle("HTTPSource.Test", (_, id: string) => api.HTTPSource.Test(id));
+ipcMain.handle("HTTPSource.PerformVirtualEndpoint", (_, sourceID: string, request: t.HTTPRequest) => api.HTTPSource.PerformVirtualEndpoint(sourceID, request));
 ipcMain.handle("MCP.ListItems", (_, id: string) => api.MCP.ListItems(id));
 ipcMain.handle("MCP.ReadResource", (_, id: string, uri: string) => api.MCP.ReadResource(id, uri));
 ipcMain.handle("MCP.CallTool", (_, id: string, toolName: string, args: t.JSONValue) => api.MCP.CallTool(id, toolName, args));

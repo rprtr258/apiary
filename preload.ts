@@ -45,13 +45,12 @@ const api: Api = {
   HTTPSource: {
     ListEndpoints:          (a1: string                               ): Promise<t.EndpointInfo[]>        => ipcRenderer.invoke("HTTPSource.ListEndpoints",          a1        ),
     GenerateExampleRequest: (a1: string, a2: t.EndpointKey              ): Promise<t.HTTPRequest>           => ipcRenderer.invoke("HTTPSource.GenerateExampleRequest", a1, a2    ),
-    PerformVirtualEndpoint: (a1: string, a2: t.EndpointKey, a3: t.HTTPRequest): Promise<t.HistoryEntry> => ipcRenderer.invoke("HTTPSource.PerformVirtualEndpoint", a1, a2, a3),
-    Test:                   (a1: string                               ): Promise<void>                    => ipcRenderer.invoke("HTTPSource.Test",                   a1        ),
+    PerformVirtualEndpoint: (a1: string, a2: t.HTTPRequest): Promise<t.HistoryEntry> => ipcRenderer.invoke("HTTPSource.PerformVirtualEndpoint", a1, a2),
   },
   MCP: {
     ListItems:  (a1: string                             ): Promise<t.MCPListItems> => ipcRenderer.invoke("MCP.ListItems", a1        ),
     ReadResource: (a1: string, a2: string): Promise<t.MCPReadResource> => ipcRenderer.invoke("MCP.ReadResource", a1, a2),
-    CallTool:   (a1: string, a2: string, a3: t.JSONValue): Promise<unknown>        => ipcRenderer.invoke("MCP.CallTool",  a1, a2, a3),
+    CallTool:   (a1: string, a2: string, a3: t.JSONValue): Promise<t.MCPToolResult> => ipcRenderer.invoke("MCP.CallTool",  a1, a2, a3),
     CallPrompt: (a1: string, a2: string, a3: t.JSONValue): Promise<unknown>        => ipcRenderer.invoke("MCP.CallPrompt", a1, a2, a3),
     Complete:   (a1: string, a2: t.MCPCompleteParams): Promise<t.MCPCompletion>    => ipcRenderer.invoke("MCP.Complete",  a1, a2),
   },

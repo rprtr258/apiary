@@ -25,8 +25,22 @@ describe("createSourceCache", () => {
     await cache.fetch("a");
     const entry = cache.get("a");
     expect(entry?.items).toEqual([]);
+    expect(entry?.error).toBe("boom");
     expect(entry?.loading).toBe(false);
     expect(isStale(cache, "a")).toBe(false);
+  });
+
+  test("an old listing cannot replace the results for an edited source", async () => {
+    const old = Promise.withResolvers<Result<string[]>>();
+    let calls = 0;
+    const cache = testCache(() => ++calls === 1 ? old.promise : Promise.resolve(ok(["new"])));
+    const first = cache.fetch("a");
+    await Promise.resolve();
+    cache.invalidate("a");
+    await cache.fetch("a");
+    old.resolve(ok(["old"]));
+    await first;
+    expect(cache.get("a")?.items).toEqual(["new"]);
   });
 
   test("failed refresh keeps previously fetched items", async () => {

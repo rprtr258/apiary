@@ -53,7 +53,7 @@ export function root(id: t.RequestID): Item {
         key: "Tables",
         label: "Tables",
         section: "grid",
-        empty: entry !== undefined && !(entry.loading ?? false) && entry.items.length === 0,
+        empty: entry !== undefined && !entry.loading && entry.items.length === 0,
         loading: () => tablesCache.get(id)?.loading ?? false,
         children: cached,
       }];

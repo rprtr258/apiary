@@ -1,6 +1,6 @@
 import * as t from "@/types.ts";
 import {m} from "../../lib/utils.ts";
-import {api} from "../../api.ts";
+import {changed, isStale} from "../cache.ts";
 import {NEmpty} from "../../components/dataview.ts";
 import {sourceField, sourceForm, sourceStatus} from "../../components/SourceForm.ts";
 import {NSelect} from "../../components/input_select.ts";
@@ -75,28 +75,42 @@ export default function(
   unmount(): void,
 } {
   el.replaceChildren(NEmpty({description: "Loading source..."}));
+  let unsubscribe: (() => void) | undefined;
   return {
     loaded: (r: t.Request): void => {
       const requestID = r.id;
       const request = r as Request;
-      const status = sourceStatus(updateConnectionStatus, "Loading specification…");
-
-      async function updateConnectionStatus(): Promise<void> {
-        const finish = status.begin();
-        const res = await api.requestTestHTTPSource(requestID);
-        finish(res.map_or_else(
-          _ => "✓ Specification loaded",
-          err => `Spec load failed: ${err}`,
-        ), res.kind === "ok");
-      };
+      const refresh = () => endpointsCache.fetch(requestID, {silent: true});
+      const status = sourceStatus(refresh, "Loading specification…");
+      unsubscribe?.();
+      if (isStale(endpointsCache, requestID))
+        void refresh();
+      unsubscribe = changed.sub(function*() {
+        let last;
+        while (true) {
+          yield;
+          const entry = endpointsCache.get(requestID);
+          if (entry === undefined || entry === last)
+            continue;
+          last = entry;
+          const finish = status.begin();
+          if (entry.loading)
+            continue;
+          if (entry.error !== undefined)
+            finish(`Spec load failed: ${entry.error}`, false);
+          else
+            finish(`Spec loaded. ${entry.items.length} endpoint${entry.items.length === 1 ? "" : "s"}.`, true);
+        }
+      }());
 
       let saved = request;
       const requestHook = useRequest<Request>({initialRequest: request, on: {update: async newRequest => {
         await on.update(newRequest);
-        if (saved.specData !== newRequest.specData || saved.specSource !== newRequest.specSource)
-          endpointsCache.drop(requestID);
+        if (saved.specData !== newRequest.specData || saved.specSource !== newRequest.specSource) {
+          endpointsCache.invalidate(requestID);
+          void refresh();
+        }
         saved = newRequest;
-        await updateConnectionStatus();
       }}});
       async function update_request(patch: Partial<Request>): Promise<void> {
         const previousType = requestHook.requestSignal.value.auth.type;
@@ -214,8 +228,7 @@ export default function(
         authFieldsContainer,
         status.el,
       ));
-      updateConnectionStatus();
     },
-    unmount() {},
+    unmount() {unsubscribe?.();},
   };
 };

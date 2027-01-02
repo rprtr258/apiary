@@ -117,6 +117,52 @@ function promptCompletions(sourceID: string, prompt: t.MCPPrompt): CompletionSou
   };
 }
 
+const contentStyle = css({
+  overflow: "auto", height: "100%", boxSizing: "border-box", padding: "12px", overflowWrap: "anywhere",
+}, {
+  " > * + *": {borderTop: "1px solid var(--hair)", marginTop: "12px", paddingTop: "12px"},
+  " pre": {whiteSpace: "pre-wrap"},
+  " :is(img, audio)": {display: "block", maxWidth: "100%"},
+  " [role=alert]": {color: "var(--err)"},
+  " small": {display: "block", color: "var(--faint)"},
+});
+
+function media(mimeType: string, data: string): HTMLElement {
+  if (/^image\/[\w.+-]+$/i.test(mimeType))
+    return m("img", {src: `data:${mimeType};base64,${data}`, alt: mimeType});
+  if (/^audio\/[\w.+-]+$/i.test(mimeType))
+    return m("audio", {src: `data:${mimeType};base64,${data}`, controls: true});
+  return m("small", {}, `${mimeType} · See Raw JSON for binary data`);
+}
+
+function contentBlock(block: t.MCPToolResult["content"][number]): HTMLElement {
+  switch (block.type) {
+  case "text":
+    return m("pre", {}, block.text);
+  case "image":
+  case "audio":
+    return media(block.mimeType, block.data);
+  case "resource_link":
+    return m("div", {}, m("strong", {}, block.title ?? block.name), m("small", {}, block.uri), block.description ?? null);
+  case "resource":
+    const {resource} = block;
+    return m("div", {}, m("small", {}, resource.uri), "text" in resource
+      ? m("pre", {}, resource.text)
+      : media(resource.mimeType ?? "application/octet-stream", resource.blob));
+  }
+}
+
+export function toolContent(result: t.MCPToolResult): HTMLElement {
+  const blocks = result.content.map(contentBlock);
+  if (result.structuredContent !== undefined)
+    blocks.push(m("div", {}, m("small", {}, "Structured content"), m("pre", {}, JSON.stringify(result.structuredContent, null, 2))));
+  if (blocks.length === 0)
+    blocks.push(m("small", {}, "No content returned"));
+  if (result.isError === true)
+    blocks.unshift(m("strong", {role: "alert"}, "Tool error"));
+  return m("div", {class: contentStyle}, blocks);
+}
+
 const resultStats = css("display: flex; align-items: center; gap: 8px; padding-inline: 10px; white-space: nowrap; color: var(--faint); font-size: 12px;");
 
 export default function ToolViewer(
@@ -138,18 +184,25 @@ export default function ToolViewer(
   });
   unmounts.push(destroy);
 
-  const view = ViewJSON("");
-  unmounts.push(() => view.unmount());
+  let view: ReturnType<typeof ViewJSON> | undefined;
+  unmounts.push(() => view?.unmount());
   const stats = m("div", {class: resultStats});
   const result = m("div", {class: "h100"}, NEmptyResponse());
 
-  function display(value: unknown, status: string, duration?: number): void {
+  function showStatus(status: string, duration?: number): void {
     stats.replaceChildren(m("span", {style: {color: status === "Success" ? "var(--ok)" : "var(--err)"}}, status));
     if (duration !== undefined)
       stats.append(`${duration} ms`);
-    if (result.firstChild !== view.el)
-      result.replaceChildren(view.el);
-    view.update(JSON.stringify(value, null, 2));
+  }
+
+  function showJSON(parent: HTMLElement, value: unknown): void {
+    const json = JSON.stringify(value, null, 2);
+    if (view === undefined)
+      view = ViewJSON(json);
+    else
+      view.update(json);
+    if (parent.firstChild !== view.el)
+      parent.replaceChildren(view.el);
   }
 
   let generation = 0;
@@ -157,25 +210,40 @@ export default function ToolViewer(
     const current = ++generation;
     let parsed: t.JSONValue;
     try {
-      parsed = args.trim() === "" ? null : JSON.parse(args) as t.JSONValue;
+      parsed = args.trim() === "" ? {} : JSON.parse(args) as t.JSONValue;
     } catch (e) {
-      display({error: e instanceof Error ? e.message : String(e)}, "Invalid JSON");
+      showStatus("Invalid JSON");
+      showJSON(result, {error: e instanceof Error ? e.message : String(e)});
       return;
     }
     const start = performance.now();
     stats.textContent = "Calling…";
-    const res = item.kind === "prompt"
-      ? await api.mcpCallPrompt(sourceID, item.name, parsed)
-      : await api.mcpCallTool(sourceID, item.name, parsed);
+    const response = item.kind === "prompt"
+      ? {kind: "prompt" as const, res: await api.mcpCallPrompt(sourceID, item.name, parsed)}
+      : {kind: "tool" as const, res: await api.mcpCallTool(sourceID, item.name, parsed)};
     if (current !== generation)
       return;
     const duration = Math.round(performance.now() - start);
-    if (res.kind === "err")
-      display({error: String(res.value)}, "Error", duration);
-    else if (item.kind === "tool" && typeof res.value === "object" && res.value !== null && "isError" in res.value && res.value.isError === true)
-      display(res.value, "Error", duration);
-    else
-      display(res.value, "Success", duration);
+    const {kind, res} = response;
+    if (res.kind === "err") {
+      showStatus("Error", duration);
+      showJSON(result, {error: res.value});
+      return;
+    }
+    if (kind === "prompt") {
+      showStatus("Success", duration);
+      showJSON(result, res.value);
+      return;
+    }
+    showStatus(res.value.isError === true ? "Error" : "Success", duration);
+    const raw = m("div", {class: "h100"});
+    result.replaceChildren(NTabs({tabs: [
+      {name: "Content", elem: toolContent(res.value)},
+      {name: "Raw JSON", elem: raw, onSelect: () => {
+        if (!raw.hasChildNodes())
+          showJSON(raw, res.value);
+      }},
+    ]}));
   }
 
   const prompt = item.kind === "prompt";
