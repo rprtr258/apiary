@@ -49,7 +49,6 @@ Choose a method in **Auth**. Changes appear in **Headers** and the **cURL** prev
 - **Bearer token** takes an access token and adds the Bearer prefix.
 - **Basic** takes a username and password.
 - **API key** takes a header name and value. The default name is `X-API-Key`.
-- **Custom** lets you enter the entire Authorization header value.
 
 ### Import from cURL
 

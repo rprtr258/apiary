@@ -58,6 +58,7 @@ test("HTTP auth switches on the wire and preserves the API key name on reopen", 
     return received[index];
   };
   await authTab.click();
+  await expect(method.locator("option:not([hidden])")).toHaveText(["None", "Bearer token", "Basic", "API key"]);
   await method.selectOption({label: "Bearer token"});
   await page.getByLabel("Token", {exact: true}).fill("example");
   expect((await send()).authorization).toBe("Bearer example");
