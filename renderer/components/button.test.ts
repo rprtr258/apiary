@@ -9,7 +9,7 @@ describe("NButton", () => {
     }, "Click me", "!").el;
 
     expect(button.tagName).toBe("BUTTON");
-    expect(button.textContent).toBe("⏳Click me!");
+    expect(button.textContent).toBe("Click me!");
   });
 
   test("calls click callback on click", () => {
@@ -56,7 +56,7 @@ describe("NButton", () => {
     }, "Primary").el;
 
     expect(button.tagName).toBe("BUTTON");
-    expect(button.textContent).toBe("⏳Primary");
+    expect(button.textContent).toBe("Primary");
   });
 
   test("stays enabled during click handling, keeping focus", async () => {
@@ -87,8 +87,10 @@ describe("NButton", () => {
     }, "Once").el;
 
     button.click();
+    expect(button.getAttribute("aria-busy")).toBe("true");
     button.click();
     await new Promise(resolve => setTimeout(resolve, 5));
+    expect(button.getAttribute("aria-busy")).toBe("false");
 
     expect(calls).toBe(1);
   });

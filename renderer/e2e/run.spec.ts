@@ -10,6 +10,7 @@ type Fixtures = {
   // external host would make these tests flaky.
   url: string,
   received: http.IncomingHttpHeaders[],
+  responseGate: {wait?: Promise<void>},
   // HTTP request pointed at the local server, opened with focus back on the
   // tab header so global shortcuts reach App.ts (they are ignored when
   // targeted at an input).
@@ -18,9 +19,11 @@ type Fixtures = {
 
 const test = base.extend<Fixtures>({
   received: async ({}, use) => {await use([]);},
-  url: async ({received}, use) => {
-    const server = http.createServer((req, res) => {
+  responseGate: async ({}, use) => {await use({});},
+  url: async ({received, responseGate}, use) => {
+    const server = http.createServer(async (req, res) => {
       received.push(req.headers);
+      await responseGate.wait;
       res.writeHead(200, {"content-type": "application/json"});
       res.end(JSON.stringify({ok: true}));
     });
@@ -79,6 +82,25 @@ test("HTTP auth switches on the wire and preserves the API key name on reopen", 
   const empty = await send();
   expect(empty.authorization).toBeUndefined();
   expect(empty["x-example"]).toBeUndefined();
+});
+
+test("Send and the URL field retain their bounds while loading", async ({page, openRequest, responseGate}) => {
+  await openRequest("send-size");
+  const send = page.getByRole("button", {name: "Send", exact: true});
+  const url = page.getByPlaceholder("URL", {exact: true});
+  const bounds = () => Promise.all([send.boundingBox(), url.boundingBox()]);
+  const before = await bounds();
+  const gate = Promise.withResolvers<void>();
+  responseGate.wait = gate.promise;
+  try {
+    await send.click();
+    await expect(send).toHaveAttribute("aria-busy", "true");
+    expect(await bounds()).toEqual(before);
+  } finally {
+    gate.resolve();
+  }
+  await expect(send).toHaveAttribute("aria-busy", "false");
+  expect(await bounds()).toEqual(before);
 });
 
 test("copy buttons overlay both HTTP editors without reserving a column", async ({page, openRequest}) => {
