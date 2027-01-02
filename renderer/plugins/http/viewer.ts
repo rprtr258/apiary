@@ -14,6 +14,7 @@ export default function(
 ): {
   loaded(r: t.Request): void,
   push_history_entry(he: t.HistoryEntry): void,
+  performError(message: string): void,
   unmount(): void,
 } {
   let httpRequestView: HTTPRequestViewResult | null = null;
@@ -49,6 +50,9 @@ export default function(
     },
     push_history_entry(he: t.HistoryEntry) {
       httpRequestView?.push_history_entry(he);
+    },
+    performError(message) {
+      httpRequestView?.performError(message);
     },
     unmount() {
       httpRequestView?.unmount();

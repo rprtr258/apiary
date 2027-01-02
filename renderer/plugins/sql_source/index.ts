@@ -1,5 +1,6 @@
 import * as t from "@/types.ts";
 import {store} from "../../store.ts";
+import {glyph} from "../../components/icons.ts";
 import {Plugin} from "../types.ts";
 import {root, componentType, StateSQLSourceTable} from "./item.ts";
 import RequestTableViewer from "../../components/TableView.ts";
@@ -9,7 +10,11 @@ export const sqlSourcePlugin: Plugin = {
   kind: t.Kind.SQLSource,
   frame: args => RequestSQLSource(args.el, {update: args.on.update}),
   viewers: {
-    [componentType]: (container, state) => RequestTableViewer(container, state as StateSQLSourceTable),
+    [componentType]: (container, state) => {
+      const item = state as StateSQLSourceTable;
+      container.on.tab = tab => tab.element.prepend(glyph("grid", 14));
+      return RequestTableViewer(container, item);
+    },
   },
   menuEntries: id => [
     {

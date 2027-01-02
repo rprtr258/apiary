@@ -14,6 +14,7 @@ export function NScrollbar(...children: HTMLElement[]) {
 }
 
 type NTabsProps = {
+  trailing?: DOMNode,
   class?: string,
   style?: Partial<CSSStyleDeclaration>,
   tabs: {
@@ -25,17 +26,16 @@ type NTabsProps = {
     onSelect?: () => void,
   }[],
 };
-// Inner tabs, styled after the outer layout tabs (renderer/layout/styles.ts) but tighter;
-// keep the two visually consistent when the layout tabs change.
 const tabsCls = {
-  container: css({display: "flex", flexDirection: "column", width: "100%"}),
-  header: css({display: "flex", flexDirection: "row", alignItems: "stretch", flex: "0 0 auto", overflow: "hidden", background: "var(--bg2)", borderBottom: "1px solid var(--hair)", userSelect: "none"}),
-  tab: css({display: "flex", alignItems: "center", gap: "4px", padding: "3px 8px", cursor: "pointer", whiteSpace: "nowrap", color: "var(--faint)", background: "none", border: "none", borderRight: "1px solid var(--hair)", font: "inherit"}, {
-    ":not(:disabled):hover": "color:var(--ink); background:var(--sel);",
-    ":disabled": "color:color-mix(in srgb, var(--faint) 55%, transparent); cursor:default;",
+  container: css("display:flex; flex-direction:column; width:100%; min-width:0; min-height:0;"),
+  header: css("display:flex; align-items:stretch; flex:none; background:var(--bg2); border-bottom:1px solid var(--hair); user-select:none;"),
+  list: css("display:flex; padding:0 4px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:thin;"),
+  tab: css("flex:none; display:flex; align-items:center; gap:4px; padding:0 8px; height:32px; cursor:pointer; white-space:nowrap; color:var(--faint); background:none; border:none; font:inherit; font-size:12px;", {
+    ":not(:disabled):hover": "color:var(--ink); background:var(--hover);",
+    ":disabled": "opacity:.5; cursor:default;",
   }),
-  tabActive: css({background: "var(--pane)", color: "var(--ink)", boxShadow: "inset 0 2px 0 var(--accent)"}),
-  content: css({height: "100%", flexShrink: "1", minHeight: "0"}),
+  tabActive: css("color:var(--accent); font-weight:600; box-shadow:inset 0 -2px var(--accent);"),
+  content: css({flex: "1", minHeight: "0", minWidth: "0"}),
 };
 export function NTabs(props: NTabsProps): HTMLElement {
   const tab_buttons = props.tabs.map((tab, i) => m("button", {
@@ -78,7 +78,7 @@ export function NTabs(props: NTabsProps): HTMLElement {
   }
 
   return m("div", {class: ["h100", tabsCls.container, props.class ?? null], style: props.style},
-    m("div", {class: tabsCls.header}, tab_buttons),
+    m("div", {class: tabsCls.header}, m("div", {class: tabsCls.list}, tab_buttons), props.trailing ?? null),
     tabs,
   );
 }
@@ -90,12 +90,15 @@ type NSplitProps = {
   style?: Partial<CSSStyleDeclaration>,
   snap?: number,
 };
-const s = css("", {":hover": {backgroundColor: "var(--sel)"}});
+const s = css("position:relative; background:var(--hair);", {
+  "::after": "content:''; position:absolute; inset:-2px; z-index:2;",
+  ":hover": "background:var(--accent);",
+});
 export function NSplit(left: HTMLElement, right: HTMLElement, props: NSplitProps) {
   const {
     direction = "vertical",
     sizes: actualSizes = ["1fr", "1fr"],
-    gutterSize = 5,
+    gutterSize = 1,
     snap: snapOffset = 50,
   } = props;
 
@@ -104,6 +107,8 @@ export function NSplit(left: HTMLElement, right: HTMLElement, props: NSplitProps
   const style: Partial<CSSStyleDeclaration> = {
     ...props.style,
     display: "grid",
+    [direction === "horizontal" ? "gridTemplateRows" : "gridTemplateColumns"]: "minmax(0, 1fr)",
+    minHeight: "0",
     [templateProp]: template,
   };
 
@@ -222,9 +227,11 @@ const style_overlay = {
 const style_modal = {
   backgroundColor: "var(--pane)",
   border: "1px solid var(--hair)",
-  borderRadius: "8px",
-  width: "40%",
-  height: "20%",
+  borderRadius: "5px",
+  width: "min(480px, 90vw)",
+  gap: "14px",
+  boxSizing: "border-box",
+  boxShadow: "0 12px 32px #0008",
   padding: "1em",
   display: "flex",
   flexDirection: "column",
@@ -251,9 +258,10 @@ export function Modal(
     m("h3", {}, title),
     m("div", {}, content),
     m("div",
-      {style: {display: "flex", justifyContent: "space-around"}},
+      {style: {display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "12px", borderTop: "1px solid var(--hair)"}},
       buttons.map(b =>
         NButton({
+          primary: b.id === "positive",
           style: {padding: "0.5em 1em"},
           on: {click: () => on.close(b.id)},
         }, b.text).el,

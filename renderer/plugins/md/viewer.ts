@@ -1,13 +1,16 @@
 import {EditorState} from "@codemirror/state";
-import {EditorView, ViewPlugin, ViewUpdate} from "@codemirror/view";
+import {EditorView} from "@codemirror/view";
 import {markdown} from "@codemirror/lang-markdown";
 import * as t from "@/types.ts";
 import {NSplit} from "../../components/layout.ts";
 import {defaultEditorExtensions, defaultExtensions} from "../../components/editor.ts";
+import {NCopyable} from "../../components/copy.ts";
+import {css} from "../../lib/styles.ts";
 import {api} from "../../api.ts";
 import {m} from "../../lib/utils.ts";
 import {errorBanner, requestViewer} from "../frames.ts";
 
+const preview = css("min-height:0; overflow:auto; flex:1; padding:16px 22px; box-sizing:border-box; background:var(--pane);");
 
 type Props = {
   value: string | null,
@@ -23,23 +26,14 @@ function EditorMD(props: Props) {
     style: props.style ?? {},
   });
 
-  const updateListener = ViewPlugin.fromClass(class {
-    update(update: ViewUpdate) {
-      if (update.docChanged) {
-        props.on.update(update.state.doc.toString());
-      }
-    }
-  });
-
   const editor = new EditorView({
     parent: el,
     state: EditorState.create({
       doc: props.value ?? "",
       extensions: [
         ...defaultExtensions,
-        ...defaultEditorExtensions(() => {}), // empty function because updateListener handles changes
+        ...defaultEditorExtensions(props.on.update),
         markdown(),
-        updateListener,
       ],
     }),
   });
@@ -52,10 +46,7 @@ export default requestViewer(({el, show_request, update, unmounts}) => {
 
   let id: t.RequestID | undefined = undefined;
   const el_response = m("div", {
-    class: "h100 markdown-body",
-    style: {
-      overflowY: "auto",
-    },
+    class: ["markdown-body", preview],
   });
 
   const update_response = () => {
@@ -115,7 +106,8 @@ export default requestViewer(({el, show_request, update, unmounts}) => {
         el_response,
       );
 
-      const split = NSplit(el_editor_md, right_div, {direction: "horizontal"});
+      const input = NCopyable(el_editor_md, () => editor.state.doc.toString());
+      const split = NSplit(input, right_div, {direction: "horizontal"});
       unmounts.push(() => split.unmount());
       unmounts.push(show_request.sub(function*() {
         while (true) {

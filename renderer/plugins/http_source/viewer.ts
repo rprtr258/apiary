@@ -1,15 +1,19 @@
 import * as t from "@/types.ts";
 import {m} from "../../lib/utils.ts";
 import {api} from "../../api.ts";
-import {NEmpty, StatusLabel} from "../../components/dataview.ts";
+import {NEmpty} from "../../components/dataview.ts";
+import {sourceField, sourceForm, sourceStatus} from "../../components/SourceForm.ts";
 import {NSelect} from "../../components/input_select.ts";
-import {NInput, NInputGroup} from "../../components/input.ts";
+import {NInput} from "../../components/input.ts";
 import {useRequest} from "../../hooks/useRequest.ts";
+import {endpointsCache} from "./item.ts";
 
 type Request = t.HTTPSourceRequest;
 
-const specSources: t.HTTPSourceSpecSource[] = ["file", "url"];
-const specSourceOptions = specSources.map(source => ({label: source, value: source}));
+const specSourceOptions: {label: string, value: t.HTTPSourceSpecSource}[] = [
+  {label: "File", value: "file"},
+  {label: "URL", value: "url"},
+];
 
 const authTypes: t.AuthType[] = ["none", "basic", "bearer", "apikey", "oauth"];
 const authTypesOptions = authTypes.map(typ => ({label: typ, value: typ}));
@@ -33,33 +37,32 @@ function AuthFields(auth: t.AuthConfig, onUpdate: (patch: Partial<t.AuthConfig>)
     on: {update: type => onUpdate({type})},
   });
 
-  const fields: HTMLElement[] = [m("label", {}, "Auth Type"), authTypeSelect.el];
+  const fields = [sourceField("Authentication", authTypeSelect.el)];
+  function append(label: string, value: string, update: (value: string) => void, secret = false) {
+    const input = NInput({value, on: {update}}).el;
+    if (secret) {
+      input.type = "password";
+      input.addEventListener("focus", () => {input.type = "text";});
+      input.addEventListener("blur", () => {input.type = "password";});
+    }
+    fields.push(sourceField(label, input));
+  }
   switch (auth.type) {
   case "basic":
-    fields.push(
-      m("label", {}, "Username"), NInput({value: auth.username, on: {update: (v: string) => onUpdate({username: v})}}).el,
-      m("label", {}, "Password"), NInput({value: auth.password, on: {update: (v: string) => onUpdate({password: v})}}).el,
-    );
+    append("Username", auth.username, username => onUpdate({username}));
+    append("Password", auth.password, password => onUpdate({password}), true);
     break;
   case "bearer":
-    fields.push(
-      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}).el,
-    );
+  case "oauth":
+    append("Token", auth.token, token => onUpdate({token}), true);
     break;
   case "apikey":
-    fields.push(
-      m("label", {}, "Key Name"), NInput({value: auth.key, on: {update: (v: string) => onUpdate({key: v})}}).el,
-      m("label", {}, "Key Value"), NInput({value: auth.value, on: {update: (v: string) => onUpdate({value: v})}}).el,
-    );
-    break;
-  case "oauth":
-    fields.push(
-      m("label", {}, "Token"), NInput({value: auth.token, on: {update: (v: string) => onUpdate({token: v})}}).el, // placeholder // TODO: implement
-    );
+    append("Key name", auth.key, key => onUpdate({key}));
+    append("Key value", auth.value, value => onUpdate({value}), true);
     break;
   }
 
-  return m("div", {style: {display: "flex", flexDirection: "column", gap: ".5em"}}, ...fields);
+  return fields;
 }
 
 export default function(
@@ -72,27 +75,31 @@ export default function(
   unmount(): void,
 } {
   el.replaceChildren(NEmpty({description: "Loading source..."}));
-  const unmounts: (() => void)[] = [];
-
   return {
     loaded: (r: t.Request): void => {
       const requestID = r.id;
       const request = r as Request;
-      const statusLabel = StatusLabel();
+      const status = sourceStatus(updateConnectionStatus, "Loading specification…");
 
-      const updateConnectionStatus = async (): Promise<void> => {
+      async function updateConnectionStatus(): Promise<void> {
+        const finish = status.begin();
         const res = await api.requestTestHTTPSource(requestID);
-        statusLabel.setStatus(res.map_or_else(
-          _ => "Spec loaded successfully!",
+        finish(res.map_or_else(
+          _ => "✓ Specification loaded",
           err => `Spec load failed: ${err}`,
         ), res.kind === "ok");
       };
 
+      let saved = request;
       const requestHook = useRequest<Request>({initialRequest: request, on: {update: async newRequest => {
         await on.update(newRequest);
-        await updateConnectionStatus().catch(() => {});
+        if (saved.specData !== newRequest.specData || saved.specSource !== newRequest.specSource)
+          endpointsCache.drop(requestID);
+        saved = newRequest;
+        await updateConnectionStatus();
       }}});
       async function update_request(patch: Partial<Request>): Promise<void> {
+        const previousType = requestHook.requestSignal.value.auth.type;
         try {
           await requestHook.update(patch);
         } catch {
@@ -103,9 +110,9 @@ export default function(
           return;
         }
 
-        if (patch.auth !== undefined)
+        if (patch.auth !== undefined && patch.auth.type !== previousType)
           updateAuthFields();
-        if (patch.specSource !== undefined || patch.specData !== undefined)
+        if (patch.specSource !== undefined || (patch.specData !== undefined && requestHook.requestSignal.value.specSource === "file"))
           updateSpecInputUI();
       }
 
@@ -115,7 +122,7 @@ export default function(
         on: {update: (newValue: string) => update_request({serverUrl: newValue})},
       }).el;
 
-      const specInput = m("div", {style: {display: "flex", width: "100%"}});
+      const specInput = m("div", {style: {display: "contents"}});
 
       function updateSpecInputUI() {
         specInput.replaceChildren();
@@ -155,7 +162,8 @@ export default function(
               }
             },
           }, "Choose File");
-          specInput.appendChild(fileButton);
+          const fileControl = m("div", {style: {display: "flex"}}, fileButton);
+          specInput.append(sourceField("Spec file", fileControl));
 
           if (requestHook.requestSignal.value.specData !== "") {
             const preview = m("div", {
@@ -166,7 +174,7 @@ export default function(
                 alignSelf: "center",
               },
             }, `Loaded: ${requestHook.requestSignal.value.specData.length} chars`);
-            specInput.appendChild(preview);
+            fileControl.append(preview);
           }
           break;
         }
@@ -177,7 +185,7 @@ export default function(
             on: {update: (newValue: string) => update_request({specData: newValue})},
             style: {width: "100%"},
           }).el;
-          specInput.appendChild(urlInput);
+          specInput.append(sourceField("Spec URL", urlInput));
           break;
         }
         }
@@ -186,43 +194,28 @@ export default function(
       updateSpecInputUI();
 
       const specSourceSelect = NSelect<t.HTTPSourceSpecSource>({
-        label: request.specSource,
+        label: request.specSource === "file" ? "File" : "URL",
         options: specSourceOptions,
         on: {update: specSource => update_request({specSource})},
       });
 
-      const authFieldsContainer = m("div");
+      const authFieldsContainer = m("div", {style: {display: "contents"}});
       function updateAuthFields(): void {
-        authFieldsContainer.replaceChildren(AuthFields(requestHook.requestSignal.value.auth, patch => update_request({
+        authFieldsContainer.replaceChildren(...AuthFields(requestHook.requestSignal.value.auth, patch => update_request({
           auth: {...requestHook.requestSignal.value.auth, ...patch} as t.AuthConfig,
         })));
       }
       updateAuthFields();
 
-      const el_connection_tab = NInputGroup({
-        style: {
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: ".8em",
-          padding: "0 3em",
-        },
-      }, [
-        m("label", {}, "Server URL"), serverUrlInput,
-        m("label", {}, "Spec Source"), specSourceSelect.el,
-        m("label", {}, "Spec Data"), specInput,
-        m("label", {}, "Authentication"), authFieldsContainer,
-        statusLabel.el,
-      ]);
-
-      el.replaceChildren(el_connection_tab);
+      el.replaceChildren(sourceForm(
+        sourceField("Server URL", serverUrlInput),
+        sourceField("Spec source", specSourceSelect.el),
+        specInput,
+        authFieldsContainer,
+        status.el,
+      ));
       updateConnectionStatus();
     },
-    unmount() {
-      for (const unmount of unmounts) {
-        unmount();
-      }
-    },
+    unmount() {},
   };
 };

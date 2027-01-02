@@ -21,7 +21,7 @@ export type Fixtures = {
   // UI-driven request create/delete for tests that need a request as setup
   // rather than as the thing under test (the two creation-flow tests in
   // app.spec.ts keep their explicit steps). `kind` is both the sidebar
-  // dropdown label and the sidebar row badge prefix (they coincide for the
+  // palette keyword and the sidebar row badge prefix (they coincide for the
   // kinds used here, e.g. "HTTP", "MD").
   createRequest: (kind: string, name: string) => Promise<void>,
   deleteRequest: (kind: string, name: string) => Promise<void>,
@@ -58,7 +58,10 @@ export const test = base.extend<Fixtures>({
   },
   createRequest: async ({page}, use) => {
     await use(async (kind, name) => {
-      await page.locator("select").first().selectOption({label: kind});
+      await page.getByTitle("New request (Ctrl+N)").click();
+      const picker = page.getByPlaceholder("Choose a request type…");
+      await picker.fill(kind);
+      await picker.press("Enter");
       await page.waitForSelector("input");
       await page.locator("input").first().fill(name);
       await page.getByRole("button", {name: "Create", exact: true}).click();
@@ -70,7 +73,7 @@ export const test = base.extend<Fixtures>({
   deleteRequest: async ({page}, use) => {
     await use(async (kind, name) => {
       // Sidebar rows render as kind badge + name, e.g. "HTTPmy-request".
-      await page.getByText(`${kind}${name}`).click({button: "right"});
+      await page.locator("aside").getByText(`${kind}${name}`).click({button: "right"});
       await page.waitForSelector("text=Delete");
       await page.click("text=Delete");
     });
@@ -83,7 +86,7 @@ export const test = base.extend<Fixtures>({
     // present guarantees keyboard handlers are live. Without this, keys
     // dispatched right after launch race the mount and get dropped (flaky
     // under xvfb/CI where startup timing differs).
-    await page.waitForSelector("select");
+    await page.waitForSelector("aside nav");
     await use(page);
   },
 });

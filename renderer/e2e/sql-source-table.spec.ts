@@ -33,19 +33,36 @@ const test = base.extend<Pick<Fixtures, "seedDB">>({
 test("SQL source created before launch: expand and open table viewer", async ({page}) => {
   const sourceLabel = page.getByText("mydb", {exact: true});
   await expect(sourceLabel).toBeVisible();
-  const sourceBadge = page.getByText("SQL*", {exact: true});
-  await expect(sourceBadge).toBeVisible();
-
-  // 2. Expand it and see all tables in it. (Clicking the label opens the
-  // request panel instead — it stops propagation; the badge bubbles up to the
-  // tree node and toggles expansion.)
-  await sourceBadge.click();
-  const tableRow = page.getByText(/^users \(\d+ rows?,/);
-  await expect(tableRow).toBeVisible();
-
+  const sourceRow = page.getByRole("treeitem").filter({hasText: "mydb"});
+  await expect(sourceRow.getByText("SQL/", {exact: true})).toBeVisible();
+  await sourceRow.locator("svg").click();
+  await page.getByRole("treeitem").filter({hasText: "Tables"}).click();
+  const tableRow = page.getByRole("treeitem").filter({hasText: "users"});
+  await expect(tableRow).toHaveAttribute("title", /^users \(\d+ rows?,/);
   await tableRow.click();
   const tab = page.locator(".lm_tab").filter({hasText: "mydb/users"});
   await expect(tab).toBeVisible();
   await expect(page.getByText("alice")).toBeVisible();
   await expect(page.getByText("Could not open table viewer")).toHaveCount(0);
+
+  await sourceLabel.click();
+  await page.getByTitle("Settings (Ctrl+,)").click();
+  await page.locator(".lm_tab", {hasText: "Settings"}).click({button: "right"});
+  await page.getByText("Close other saved tabs", {exact: true}).click();
+  await expect(page.locator(".lm_tab")).toHaveCount(2);
+  await expect(tab).toBeVisible();
+});
+
+test("the open palette finds cached tables even after collapsing the source", async ({page}) => {
+  const source = page.getByRole("treeitem").filter({hasText: "mydb"});
+  await source.locator("svg").click();
+  await page.getByText("Tables", {exact: true}).click();
+  await expect(page.getByRole("treeitem").filter({hasText: "users"})).toBeVisible();
+  await page.getByTitle("Collapse all").click();
+  await page.getByTitle("Open (Ctrl+P)").click();
+  const search = page.getByPlaceholder("Find a request, table or endpoint…");
+  await search.fill("sql mydb users");
+  await search.press("Enter");
+  await expect(page.getByText("alice")).toBeVisible();
+  await expect(page.locator(".lm_tab")).toHaveCount(1);
 });

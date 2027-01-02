@@ -81,8 +81,8 @@ function selectedOp(el: HTMLElement): string {
   return sel.options[sel.selectedIndex].textContent;
 }
 
-function buttonByText(el: HTMLElement, text: string): HTMLButtonElement {
-  const btn = [...el.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent.includes(text));
+function filterButton(el: HTMLElement, text: string): HTMLButtonElement {
+  const btn = [...el.querySelectorAll<HTMLButtonElement>("button")].find(b => b.getAttribute("aria-label") === `${text} filter`);
   if (btn === undefined)
     throw new Error(`button ${text} not found`);
   return btn;
@@ -182,7 +182,7 @@ describe("TableFilter", () => {
 
   test("manual mode replaces pickers and applies a raw SQL condition", async () => {
     const {el, applied} = makeFilter();
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(rowByTestId(el, "filter-builder-row")?.style.display).toBe("none");
     expect(rowByTestId(el, "filter-manual-row")?.style.display).toBe("flex");
     const expr = inputByTestId(el, "filter-expr");
@@ -190,7 +190,7 @@ describe("TableFilter", () => {
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "manual", expr: "name LIKE 'a%'"}));
     setValue(expr, "");
     await waitFor(() => expect(applied.at(-1)).toBeNull());
-    buttonByText(el, "Structured").click();
+    filterButton(el, "Structured").click();
     expect(rowByTestId(el, "filter-builder-row")?.style.display).toBe("flex");
     expect(rowByTestId(el, "filter-manual-row")?.style.display).toBe("none");
   });
@@ -200,11 +200,11 @@ describe("TableFilter", () => {
     setColumn(el, "id");
     setValue(inputByTestId(el, "filter-value"), "7");
     await waitFor(() => expect(applied).toHaveLength(1));
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(inputByTestId(el, "filter-expr").value).toBe("id = 7");
     setValue(inputByTestId(el, "filter-expr"), "name LIKE 'a%'");
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "manual", expr: "name LIKE 'a%'"}));
-    buttonByText(el, "Structured").click();
+    filterButton(el, "Structured").click();
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "7"}));
   });
 
@@ -213,12 +213,12 @@ describe("TableFilter", () => {
     setColumn(el, "id");
     setValue(inputByTestId(el, "filter-value"), "7");
     await waitFor(() => expect(applied).toHaveLength(1));
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     setValue(inputByTestId(el, "filter-expr"), "name LIKE 'a%'");
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "manual", expr: "name LIKE 'a%'"}));
-    buttonByText(el, "Structured").click();
+    filterButton(el, "Structured").click();
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "7"}));
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     // the edited expression is discarded; the builder predicate is restored
     // as text and stays applied
     expect(inputByTestId(el, "filter-expr").value).toBe("id = 7");
@@ -231,15 +231,14 @@ describe("TableFilter", () => {
     setColumn(el, "id");
     setValue(inputByTestId(el, "filter-value"), "1");
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(inputByTestId(el, "filter-expr").value).toBe("id = 1");
-    // NButton re-enables itself a microtask after a click; yield or the next click is swallowed
     await sleep(0);
-    buttonByText(el, "Structured").click();
+    filterButton(el, "Structured").click();
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
     setValue(inputByTestId(el, "filter-value"), "2");
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "2"}));
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(inputByTestId(el, "filter-expr").value).toBe("id = 2");
     // the re-carried predicate stays applied as a builder filter
     await sleep(20);
@@ -251,13 +250,13 @@ describe("TableFilter", () => {
     setColumn(el, "id");
     setValue(inputByTestId(el, "filter-value"), "1");
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
-    buttonByText(el, "Manual").click();
-    await sleep(0); // NButton re-enables itself a microtask after a click
-    buttonByText(el, "Structured").click();
+    filterButton(el, "Manual").click();
+    await sleep(0);
+    filterButton(el, "Structured").click();
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
     setValue(inputByTestId(el, "filter-value"), "");
     await waitFor(() => expect(applied.at(-1)).toBeNull());
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(inputByTestId(el, "filter-expr").value).toBe("");
     await sleep(20);
     expect(applied.at(-1)).toBeNull();
@@ -268,12 +267,12 @@ describe("TableFilter", () => {
     setColumn(el, "id");
     setValue(inputByTestId(el, "filter-value"), "1");
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
-    buttonByText(el, "Manual").click();
-    await sleep(0); // NButton re-enables itself a microtask after a click
-    buttonByText(el, "Structured").click();
+    filterButton(el, "Manual").click();
+    await sleep(0);
+    filterButton(el, "Structured").click();
     await waitFor(() => expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "1"}));
     setValue(inputByTestId(el, "filter-value"), "2");
-    buttonByText(el, "Manual").click(); // before the 5ms debounce fires
+    filterButton(el, "Manual").click(); // before the 5ms debounce fires
     expect(inputByTestId(el, "filter-expr").value).toBe("id = 2");
     expect(applied.at(-1)).toEqual({kind: "simple", column: "id", op: "=", value: "2"});
     await sleep(20);
@@ -285,7 +284,7 @@ describe("TableFilter", () => {
     setColumn(el, "name");
     setValue(inputByTestId(el, "filter-value"), "abc");
     await waitFor(() => expect(applied).toHaveLength(1));
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(inputByTestId(el, "filter-expr").value).toBe("name = abc");
     // the carried text is not applied as is; the builder predicate stays active
     await sleep(20);
@@ -298,7 +297,7 @@ describe("TableFilter", () => {
     setColumn(el, "name");
     selectOp(el, "is null");
     await sleep(20);
-    buttonByText(el, "Manual").click();
+    filterButton(el, "Manual").click();
     expect(inputByTestId(el, "filter-expr").value).toBe("name is null");
   });
 });

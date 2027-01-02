@@ -1,7 +1,7 @@
 import {localKeys} from "../lib/keys.ts";
 import {m, DOMNode, setDisplay, clone} from "../lib/utils.ts";
 import {css} from "../lib/styles.ts";
-import {KeyESC, KeyDown, KeyUp, KeyEnter} from "./icons.ts";
+import {glyph, KeyESC, KeyDown, KeyUp, KeyEnter} from "./icons.ts";
 
 export const styles = {
   overlay: css(`
@@ -10,48 +10,55 @@ export const styles = {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background-color: color-mix(in srgb, var(--ink) 22%, transparent);
+    background-color: color-mix(in srgb, var(--bg) 40%, transparent);
     backdrop-filter: blur(3px);
     z-index: 1000;
     display: flex;
     flex-direction: column;
-    justify-content: left;
+    box-sizing: border-box;
     align-items: center;
-    padding-top: 2vh;
+    padding-top: clamp(16px,11vh,100px);
   `),
   modal: css(`
     width: 600px;
     max-width: 90vw;
-    max-height: 90%;
+    max-height: 84dvh;
+    overflow: clip;
     background-color: var(--pane);
     border: 1px solid var(--hair);
-    border-radius: 8px;
+    border-radius: 5px;
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.25);
     display: flex;
     flex-direction: column;
   `),
   header: css(`
     display: flex;
-    border: 1px solid var(--hair);
+    flex: none;
+    align-items:center;
+    color:var(--faint);
+    padding-left:14px;
+    border-bottom: 1px solid var(--hair);
   `),
   input: css(`
     width: 100%;
     font: inherit;
-    padding: 11px 14px;
+    padding: 0 10px;
+    height:44px;
+    font-size:14px;
     background: transparent;
     border: none;
-    border-bottom: 1px solid var(--hair);
     border-radius: 0;
     color: var(--ink);
     outline: none;
   `),
   body: css(`
-    flex: 1;
+    flex: 1 1 auto;
     overflow-y: auto;
     min-height: 0;
   `),
   item: css(`
-    padding: 6px 12px;
+    padding: 0 14px;
+    min-height:33px;
     cursor: pointer;
     display: flex;
     justify-content: space-between;
@@ -69,13 +76,16 @@ export const styles = {
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     overflow: clip;
     white-space: nowrap;
   `),
+  itemGroup: css("flex:none; min-width:5em; color:var(--faint); font-size:12px; font-weight:550;"),
   itemLabel: css(`
     color: var(--ink);
-    font-size: 14px;
+    font-size: 13px;
+    overflow:clip;
+    text-overflow:ellipsis;
     flex-grow: 1;
   `),
   itemShortcut: css(`
@@ -88,7 +98,7 @@ export const styles = {
     font-size: 12px;
   `),
   shortcutKey: css(`
-    padding: 2px 6px;
+    padding: 1px 4px;
     background-color: var(--bg2);
     border: 1px solid var(--hair);
     border-radius: 3px;
@@ -97,11 +107,12 @@ export const styles = {
     font-family: monospace;
   `),
   footer: css(`
-    padding: 12px 16px;
+    padding: 7px 14px;
     display: flex;
-    justify-content: center;
-    gap: 24px;
-    background-color: var(--bg2);
+    flex:none;
+    gap: 16px;
+    border-top: 1px solid var(--hair);
+    & > :last-child {margin-left:auto;}
   `),
   footerItem: css(`
     display: flex;
@@ -109,7 +120,7 @@ export const styles = {
     gap: 6px;
   `),
   footerKey: css(`
-    padding: 2px 6px;
+    padding: 1px 4px;
     background-color: var(--bg);
     border: 1px solid var(--hair);
     border-radius: 3px;
@@ -125,11 +136,16 @@ export const styles = {
 
 export type Item = {
   label: string,
+  name?: string,
+  path?: string,
+  keywords?: string,
   shortcut?: string[],
   group?: string,
   prefix?: DOMNode,
   perform: () => void,
 };
+
+const itemPath = css("color:var(--faint); font-size:11.5px; overflow:clip; text-overflow:ellipsis; max-width:42%; flex:none;");
 
 type ItemProps = {
   item: Item,
@@ -139,10 +155,7 @@ type ItemProps = {
 type ItemComponent = ReturnType<typeof Item>;
 
 function Item({item, on}: ItemProps) {
-  const prefix =
-    item.prefix !== undefined ? item.prefix :
-    item.group !== undefined ? item.group+":" :
-    null;
+  const group = item.group === undefined ? null : m("span", {class: styles.itemGroup}, item.group + ":");
   const shortcut =
     item.shortcut !== undefined && item.shortcut.length > 0 ?
         m("div",
@@ -160,8 +173,10 @@ function Item({item, on}: ItemProps) {
     },
     m("div",
       {class: styles.itemContent},
-      prefix,
-      m("div", {class: styles.itemLabel}, item.label),
+      item.prefix ?? null,
+      group,
+      m("div", {class: styles.itemLabel, title: item.label}, item.name ?? item.label),
+      item.path === undefined ? null : m("small", {class: itemPath, title: item.path}, item.path),
       shortcut,
     ),
   );
@@ -188,21 +203,22 @@ export function Footer() {
   return m("div", {class: styles.footer},
     m("div", {class: styles.footerItem},
       m("kbd", {class: styles.footerKey}, clone(KeyEnter)),
-      m("span", {class: styles.footerLabel}, "to select"),
+      m("span", {class: styles.footerLabel}, "Select"),
     ),
     m("div", {class: styles.footerItem},
       m("kbd", {class: styles.footerKey}, clone(KeyDown)),
       m("kbd", {class: styles.footerKey}, clone(KeyUp)),
-      m("span", {class: styles.footerLabel}, "to navigate"),
+      m("span", {class: styles.footerLabel}, "Navigate"),
     ),
     m("div", {class: styles.footerItem},
       m("kbd", {class: styles.footerKey}, clone(KeyESC)),
-      m("span", {class: styles.footerLabel}, "to close"),
+      m("span", {class: styles.footerLabel}, "Close"),
     ),
   );
 }
 
 type Props = {
+  initialSearch?: () => string,
   placeholder?: string,
   items: () => Item[],
   on: {
@@ -227,6 +243,7 @@ export function CommandPalette(props: Props) {
     value: searchValue,
     oninput: (e: Event) => {
       searchValue = (e.target as HTMLInputElement).value;
+      selectedIndex = 0;
       updateFilter();
       updateSelection();
     },
@@ -247,7 +264,7 @@ export function CommandPalette(props: Props) {
     {
       class: styles.modal,
     },
-    m("div", {class: styles.header}, input),
+    m("div", {class: styles.header}, glyph("search", 17), input),
     elEmpty,
     listContainer,
     Footer(),
@@ -263,12 +280,11 @@ export function CommandPalette(props: Props) {
   }, modalContent);
 
   function updateFilter(): void {
-    const search = searchValue.toLowerCase();
+    const words = searchValue.toLowerCase().trim().split(/\s+/);
     filteredIndexes = [];
     for (const [i, item] of items.entries()) {
-      const matches = search === "" ||
-        item.label.toLowerCase().includes(search) ||
-        (item.group?.toLowerCase().includes(search) ?? false);
+      const text = [item.label, item.group === undefined ? "" : item.group + ":", item.path, item.keywords].join(" ").toLowerCase();
+      const matches = words.every(word => text.includes(word));
       if (matches)
         filteredIndexes.push(i);
       setDisplay(itemElements[i].el, matches);
@@ -310,8 +326,8 @@ export function CommandPalette(props: Props) {
   });
 
   function selectItem(item: Item): void {
-    item.perform();
     props.on.close();
+    item.perform();
   }
 
   return {
@@ -319,9 +335,8 @@ export function CommandPalette(props: Props) {
     set visible(value: boolean) {
       setDisplay(el, value);
       if (value) {
-        setDisplay(el, true);
-        searchValue = "";
-        input.value = "";
+        searchValue = props.initialSearch?.() ?? "";
+        input.value = searchValue;
         selectedIndex = 0;
         input.focus();
 

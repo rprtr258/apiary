@@ -1,11 +1,12 @@
 import * as t from "@/types.ts";
-import {NTag, NTree, TreeOption, treeLabelClass} from "../components/dataview.ts";
+import {NTree, TreeOption, treeLabelClass} from "../components/dataview.ts";
 import {NScrollbar} from "../components/layout.ts";
 import {store} from "../store.ts";
-import {DOMNode, m, signal} from "../lib/utils.ts";
+import {m, signal} from "../lib/utils.ts";
 import {useLocalStorage} from "../lib/localStorage.ts";
 import {css} from "../lib/styles.ts";
 import {changed} from "../plugins/cache.ts";
+import {glyph} from "../components/icons.ts";
 import {parseVirtualKey} from "../plugins/item.ts";
 import {sourceBadge, sourceChildren, sourceIsLoading, sourceResolve} from "../plugins/source.ts";
 import {dropToMove} from "./drop.ts";
@@ -53,7 +54,31 @@ const pulseClass = css.raw(` {
   50% { opacity: 0.5; }
 }`);
 
-export function createTreeView(): {el: HTMLElement} {
+const marker = css("flex:none; width:44px; font:700 12.5px/1.1 var(--mono); letter-spacing:-.25px;");
+const requestLabel = css("display:flex; align-items:center; min-width:0; gap:5px; height:100%;", {
+  " > span:nth-child(2)": "white-space:nowrap; overflow:clip; text-overflow:ellipsis;",
+  "::after": "font:700 12.5px/1.1 var(--mono); letter-spacing:-.25px; margin-left:-5px;",
+  ":is(.extensions *)": "gap:0;",
+  ":is(.extensions *)::after": "content:attr(data-extension); color:var(--marker); margin:0;",
+  [`:is(.extensions *) .${marker}`]: "display:none;",
+});
+const method = css("font:650 11.5px var(--mono); min-width:36px;");
+
+export function createTreeView() {
+  let selected: string | undefined;
+  let selectedItem: string | undefined;
+  let current: HTMLElement | undefined;
+  const syncSelection = (id?: string, itemKey?: string) => {
+    selected = id;
+    selectedItem = itemKey;
+    current?.removeAttribute("aria-current");
+    current = id === undefined ? undefined : Array.from(treeContainer.querySelectorAll<HTMLElement>("[role=treeitem]")).find(el => {
+      if (itemKey === undefined)
+        return el.dataset["key"] === id;
+      return el.dataset["itemKey"] === itemKey && parseVirtualKey(el.dataset["key"] ?? "").map(v => v.sourceID === id).getOr(false);
+    });
+    current?.setAttribute("aria-current", "true");
+  };
   // flexGrow fills the pane with the (NTree-owned) root drop zone even when
   // the tree is short; minHeight 0 keeps the scrollbar shrinking in flex
   const treeContainer = m("div", {style: {minHeight: "0", flexGrow: "1"}});
@@ -85,6 +110,7 @@ export function createTreeView(): {el: HTMLElement} {
 
         return {
           key: id,
+          source: children !== undefined,
           label: t.pathToName(store.requests[id].path),
           ...(children !== undefined ? {children} : {}),
           loading: sourceIsLoading(id),
@@ -93,6 +119,8 @@ export function createTreeView(): {el: HTMLElement} {
       return mapper(requestsTree, "");
     })();
 
+    const focused = document.activeElement;
+    const focusKey = focused instanceof HTMLElement && treeContainer.contains(focused) ? focused.dataset["key"] : undefined;
     scrollContainer.replaceChildren(NTree({
       defaultExpandedKeys: expandedKeysSignal.value,
       data,
@@ -122,145 +150,34 @@ export function createTreeView(): {el: HTMLElement} {
           }
         },
       },
-      render: (option: TreeOption, _level: number, _expanded: boolean): DOMNode => {
+      render: option => {
+        const label = m("span", {class: treeLabelClass}, option.label);
         const virtual = parseVirtualKey(option.key);
         if (virtual.isSome()) {
-          const {kind} = virtual.value;
-          switch (kind) {
-          case "empty":
-            return m("span", {
-              style: {
-                display: "flex",
-                alignItems: "center",
-                width: "100%",
-                minWidth: "0",
-                opacity: "0.6",
-                color: "var(--faint)",
-                fontStyle: "italic",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                overflow: "clip",
-                pointerEvents: "none", // TODO: move into parent element
-              },
-            }, "(None)");
-          case "loading":
-            return m("span", {
-              class: pulseClass,
-              style: {
-                display: "flex",
-                alignItems: "center",
-                width: "100%",
-                color: "var(--faint)",
-                fontStyle: "italic",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                overflow: "clip",
-              },
-              title: "Loading...",
-            }, "Loading...");
-          }
-          // Generic source item row: tag baked at materialization (leaves and
-          // virtual folders render without a tag) + shared ellipsized label
-          return m("span", {
-            style: {
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              width: "100%",
-              minWidth: "0",
-            },
-          },
-          ...(option.tag !== undefined ? [NTag({
-            label: option.tag.label,
-            color: option.tag.color,
-            background: option.tag.background,
-            style: {
-              // border-box so the padding sits inside the width; min sized to
-              // the widest method label (OPTIONS) so all method badges render
-              // at one width and row labels align
-              minWidth: "5em",
-              boxSizing: "border-box",
-              justifyContent: "center",
-              display: "flex",
-              alignItems: "center",
-              fontWeight: "bold",
-              padding: "2px 4px",
-            },
-          })] : []),
-          NTag({
-            label: option.label,
-            tooltip: option.label,
-            color: "var(--ink)",
-            style: {
-              flex: "1",
-              minWidth: "0",
-              overflow: "clip",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            },
-          }));
-        }
-
-        if (option.key in store.requests) {
-          const tag = sourceBadge(option.key);
-
-          // The tree component automatically adds folder icon for items with children
-          // We just need to render the badge and label; loading is baked into
-          // the option during materialization
-
+          if (virtual.value.kind === "loading")
+            label.classList.add(pulseClass);
           return [
-            NTag({
-              label: tag.label,
-              color: tag.color,
-              background: tag.background,
-              class: (option.loading ?? false) ? pulseClass : undefined,
-              bordered: true,
-              style: {
-                minWidth: "4em",
-                justifyContent: "center",
-                display: "flex",
-                alignItems: "center",
-                fontWeight: "bold",
-                padding: "1px 0px",
-                margin: "1px 6px",
-              },
-            }),
-            m("span", {
-              style: {
-                flex: "1",
-                minWidth: "0",
-                color: "var(--ink)",
-                overflow: "clip",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                alignContent: "center",
-                paddingLeft: "4px",
-              },
-              onclick: (e: MouseEvent) => {
-                e.stopPropagation();
-                store.selectRequest(option.key);
-              },
-              title: option.label,
-            }, option.label),
+            option.section !== undefined && option.itemKey === undefined ? glyph(option.section) : null,
+            option.tag === undefined ? null : m("span", {class: method, style: {color: option.tag.color}}, option.tag.label),
+            label,
           ];
         }
-
-        if (option.children !== undefined) {
-          return m("span", {
-            class: treeLabelClass,
-            style: {
-              overflow: "clip",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            },
-            title: option.label,
-          }, option.label);
-        }
-
-        return null;
+        if (!(option.key in store.requests))
+          return label;
+        const tag = sourceBadge(option.key);
+        const style = {color: tag.color};
+        const result = m("span", {class: [requestLabel, option.loading === true ? pulseClass : null]},
+          m("span", {class: marker, style}, tag.label),
+          m("span", {}, option.label),
+        );
+        result.dataset["extension"] = "." + tag.label.toLowerCase();
+        result.style.setProperty("--marker", tag.color);
+        return result;
       },
     }));
+    syncSelection(selected, selectedItem);
+    if (focusKey !== undefined)
+      Array.from(scrollContainer.querySelectorAll<HTMLElement>("[role=treeitem]")).find(el => el.dataset["key"] === focusKey)?.focus({preventScroll: true});
   }
 
   changed.sub(function*() {while (true) { yield; updateTree(); }}());
@@ -275,5 +192,12 @@ export function createTreeView(): {el: HTMLElement} {
   }());
   expandedKeysSignal.sub(function*() {while (true) { yield; updateTree(); }}());
 
-  return {el: treeContainer};
+  return {
+    el: treeContainer,
+    collapse: () => {expandedKeysSignal.value = [];},
+    select: (id?: string, itemKey?: string) => {
+      if (selected !== id || selectedItem !== itemKey)
+        syncSelection(id, itemKey);
+    },
+  };
 }

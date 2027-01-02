@@ -66,6 +66,8 @@ function toolItem(id: t.RequestID, tool: t.MCPTool): Item {
   return {
     key: tool.name,
     label: tool.name,
+    section: "wrench",
+    itemKey: `Tools/${tool.name}`,
     onOpen: () => store.openViewer(tool.name, componentType, {
       sourceID: id,
       // Prefixed so tab dedup (per componentType + itemKey, store.ts) stays
@@ -80,6 +82,8 @@ function promptItem(id: t.RequestID, prompt: t.MCPPrompt): Item {
   return {
     key: prompt.name,
     label: prompt.name,
+    section: "terminal",
+    itemKey: `Prompts/${prompt.name}`,
     onOpen: () => store.openViewer(prompt.name, componentType, {
       sourceID: id,
       itemKey: `Prompts/${prompt.name}`,
@@ -92,6 +96,8 @@ function toolsItem(id: t.RequestID): Item {
   return {
     key: "Tools",
     label: "Tools",
+    section: "wrench",
+    empty: toolsCache.get(id)?.items.length === 0 && toolsCache.get(id)?.loading === false,
     children: () => listChildren(toolsCache, id, tool => toolItem(id, tool)),
     loading: () => toolsCache.get(id)?.loading ?? false,
   };
@@ -101,6 +107,8 @@ function promptsItem(id: t.RequestID): Item {
   return {
     key: "Prompts",
     label: "Prompts",
+    section: "terminal",
+    empty: promptsCache.get(id)?.items.length === 0 && promptsCache.get(id)?.loading === false,
     children: () => listChildren(promptsCache, id, prompt => promptItem(id, prompt)),
     loading: () => promptsCache.get(id)?.loading ?? false,
   };
@@ -113,6 +121,8 @@ function resourceItem(id: t.RequestID, resource: t.MCPResource): Item {
   return {
     key: title,
     label: title,
+    section: "file",
+    itemKey: `Resources/${resource.uri}`,
     onOpen: () => store.openViewer(title, resourceComponentType, {
       sourceID: id,
       // URIs are unique per server, so this stays distinct per resource
@@ -126,6 +136,8 @@ function resourcesItem(id: t.RequestID): Item {
   return {
     key: "Resources",
     label: "Resources",
+    section: "file",
+    empty: resourcesCache.get(id)?.items.length === 0 && resourcesCache.get(id)?.loading === false,
     children: () => listChildren(resourcesCache, id, resource => resourceItem(id, resource)),
     loading: () => resourcesCache.get(id)?.loading ?? false,
   };
@@ -137,7 +149,12 @@ export function root(id: t.RequestID): Item {
   return {
     key: "",
     label: "",
-    badge: {label: "MCP", color: "var(--ink)"},
+    badge: {label: "MCP/", color: "var(--type)"},
+    cached: () => [
+      ...(toolsCache.get(id)?.items ?? []).map(t => toolItem(id, t)),
+      ...(promptsCache.get(id)?.items ?? []).map(p => promptItem(id, p)),
+      ...(resourcesCache.get(id)?.items ?? []).map(r => resourceItem(id, r)),
+    ],
     children: () => {
       void fetchAll(id);
       return [toolsItem(id), promptsItem(id), resourcesItem(id)];

@@ -2,6 +2,7 @@ import {RequestID} from "@/types.ts";
 import {NIcon} from "../components/dataview.ts";
 import {CopySharp, DeleteOutlined, EditOutlined, Refresh} from "../components/icons.ts";
 import {store} from "../store.ts";
+import {css} from "../lib/styles.ts";
 import {DOMNode, m} from "../lib/utils.ts";
 import {globalDropdown, renameInit} from "./shared.ts";
 import {pluginsByKind} from "../plugins/index.ts";
@@ -18,19 +19,13 @@ type MenuOption = {
   },
 };
 
-function renderOption(opt: MenuOption): HTMLDivElement {
+const option = css("padding:7px 12px; cursor:pointer; display:flex; align-items:center; gap:10px; color:var(--ink);", {
+  ":hover": "background:var(--sel);",
+});
+
+export function renderOption(opt: MenuOption): HTMLDivElement {
   return m("div", {
-    style: {
-      padding: "8px 12px",
-      cursor: "pointer",
-      display: "flex",
-      alignItems: "center",
-      gap: "8px",
-      color: "var(--ink)",
-    },
-    // TODO: remove, put to styles
-    onmouseover: (e: Event) => {(e.currentTarget as HTMLElement).style.background = "var(--sel)";},
-    onmouseout: (e: Event) => {(e.currentTarget as HTMLElement).style.background = "";},
+    class: option,
     onclick: () => {
       opt.on.click();
       globalDropdown.hide();

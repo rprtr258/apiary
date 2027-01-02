@@ -53,7 +53,7 @@ describe("settings view", () => {
     document.body.appendChild(el);
     mod.settingsView({element: el});
 
-    const select = el.querySelector("select") as HTMLSelectElement;
+    const select = el.querySelector("select[name=httpTimeoutSec]") as HTMLSelectElement;
     // "No timeout" (httpTimeoutSec 0) is options[0]; NSelect option values are their indices
     expect(select.value).toBe("0");
 
@@ -72,7 +72,7 @@ describe("settings view", () => {
     document.body.appendChild(el);
     mod.settingsView({element: el});
 
-    const select = el.querySelector("select") as HTMLSelectElement;
+    const select = el.querySelector("select[name=httpTimeoutSec]") as HTMLSelectElement;
     const labels = Array.from(select.options).map(o => o.textContent);
     expect(labels).toContain("42 seconds");
     expect(select.selectedOptions[0].textContent).toBe("42 seconds");

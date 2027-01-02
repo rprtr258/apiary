@@ -28,6 +28,41 @@ describe("RequestDIFF", () => {
     component.unmount();
   });
 
+  test("switching layouts and hiding the request preserves both editors", () => {
+    const el = document.createElement("div");
+    const show = signal(true);
+    const component = RequestDIFF(el, show, {
+      update: () => Promise.resolve(),
+      send: () => Promise.resolve(),
+    });
+    try {
+      component.loaded(mockRequest);
+      const toggle = el.querySelector("button") as HTMLButtonElement;
+      const editors = () => Array.from(el.querySelectorAll(".cm-editor")).filter(editor => {
+        for (let parent = editor.parentElement; parent !== null; parent = parent.parentElement) {
+          if (parent.style.display === "none")
+            return false;
+        }
+        return true;
+      });
+      const [left, right, result] = editors();
+      expect(editors()).toHaveLength(3);
+      toggle.click();
+      expect(editors()).toHaveLength(2);
+      expect(editors()[0]).toBe(left);
+      expect(editors()[1]).toBe(right);
+      show.value = false;
+      expect(editors()).toHaveLength(1);
+      expect(editors()[0]).toBe(result);
+      show.value = true;
+      toggle.click();
+      expect(editors()).toHaveLength(3);
+      expect(editors()[2]).toBe(result);
+    } finally {
+      component.unmount();
+    }
+  });
+
   test("handles editor updates with debouncing", () => {
     const el = document.createElement("div");
     const show_request = signal(true);

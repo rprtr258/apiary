@@ -4,16 +4,22 @@ import {columnFrame} from "../frames.ts";
 import {api} from "../../api.ts";
 import {useRequest} from "../../hooks/useRequest.ts";
 import {store} from "../../store.ts";
-import {NEmpty} from "../../components/dataview.ts";
+import {NEmpty, NTag, tagColors} from "../../components/dataview.ts";
+import {NCopyable} from "../../components/copy.ts";
+import {NEmptyResponse} from "../../components/ViewJSON.ts";
+import {css} from "../../lib/styles.ts";
 import NButton from "../../components/button.ts";
 import {NSelect, NSelectInput} from "../../components/input_select.ts";
 import {NInputGroup} from "../../components/input.ts";
-import {NScrollbar, NSplit, NTabs} from "../../components/layout.ts";
+import {NSplit, NTabs} from "../../components/layout.ts";
 import {DataTable} from "../../components/TableView.ts";
 import EditorSQL from "../../EditorSQL.ts";
 import PlanDiagram from "./plan.ts";
 
 type Request = t.SQLRequest;
+
+const stats = css("display: flex; padding: 0 10px; align-items: center; gap: 8px; color: var(--faint); font-size: 12px; white-space: nowrap;");
+const planPane = css("height: 100%; display: flex; flex-direction: column; min-height: 0; overflow: clip;");
 
 type PlanState =
   | {kind: "idle"}
@@ -27,7 +33,9 @@ function requestKey(request: Request): string {
 
 function pre(text: string): HTMLElement {
   return m("pre", {style: {
-    margin: "8px",
+    padding: "8px",
+    height: "100%",
+    boxSizing: "border-box",
     whiteSpace: "pre-wrap",
     overflow: "auto",
     flex: "1",
@@ -49,16 +57,10 @@ export default function(
 } {
   el.append(NEmpty({description: "Loading request..."}));
   const dataTable = DataTable();
-  const el_scrollable = NScrollbar(dataTable.el);
-  const el_response = NEmpty({description: "Run query to see the results."});
-  const push_response = (response: t.SQLResponse | undefined) => {
-    if (response === undefined)
-      return;
-
-    // TODO: fix duplicate column names
-    el_response.style.justifyContent = "";
-    dataTable.update({columns: response.columns, rows: response.rows as t.RowValue[][], typenames: response.typenames, types: response.types, on: {}});
-  };
+  const summary = m("div", {class: stats});
+  const data = m("div", {class: "h100"}, NEmptyResponse("No results yet"));
+  let result: t.SQLResponse | undefined;
+  const copyable = NCopyable(dataTable.el, () => JSON.stringify(result?.rows, null, 2));
   const unmounts: (() => void)[] = [];
   const requestHook = useRequest<t.SQLRequest>({initialRequest: {
     database: "postgres",
@@ -75,11 +77,8 @@ export default function(
   let plan_shown = false;
   let plan_key: string | null = null;
   let plan_state: PlanState = {kind: "idle"};
-  // Flex column with definite height: the panes (flex: 1) fill the tab and
-  // scroll inside it instead of stretching the pane's parent.
-  const paneStyle = {height: "100%", display: "flex", flexDirection: "column", overflow: "hidden"};
-  const el_plan = m("div", {style: paneStyle});
-  const el_plan_raw = m("div", {style: paneStyle});
+  const el_plan = m("div", {class: planPane});
+  const el_plan_raw = m("div", {class: planPane});
   const diagram = PlanDiagram(el_plan);
   unmounts.push(diagram.unmount);
   function render_plan(): void {
@@ -90,7 +89,8 @@ export default function(
       } else {
         el_plan.replaceChildren(NEmpty({description: "Could not parse the plan — see the Plan (raw) tab."}));
       }
-      el_plan_raw.replaceChildren(pre(plan_state.plan.raw));
+      const raw = plan_state.plan.raw;
+      el_plan_raw.replaceChildren(NCopyable(pre(raw), () => raw));
       return;
     }
     const node =
@@ -123,8 +123,9 @@ export default function(
     render_plan();
   }
   const tabs = NTabs({
+    trailing: summary,
     tabs: [
-      {name: "Data", elem: el_scrollable, onSelect: () => {
+      {name: "Data", elem: data, onSelect: () => {
         plan_shown = false;
       }},
       {name: "Plan", elem: el_plan, onSelect: () => {
@@ -147,7 +148,6 @@ export default function(
       render_plan();
       if (plan_shown)
         fetch_plan();
-      el_response.replaceChildren(tabs);
 
       const request = r as Request;
       requestHook.requestSignal.value = request;
@@ -198,18 +198,30 @@ export default function(
       const el_input_group = NInputGroup(
         {style: {
           display: "grid",
-          gridTemplateColumns: "1fr 10fr 1fr",
+          gridTemplateColumns: "min(35%, 138px) minmax(0, 1fr) auto",
         }},
         db_select.el,
         dsn_select.el,
         el_run.el,
       );
 
-      const split = NSplit(el_editor, el_response, {style: {minHeight: "0"}});
+      const split = NSplit(NCopyable(el_editor, () => requestHook.requestSignal.value.query), tabs, {sizes: ["45fr", "55fr"]});
+      unmounts.push(() => split.unmount());
       columnFrame({el, inputGroup: el_input_group, split, show_request, unmounts});
     },
     push_history_entry(he: t.HistoryEntry) {
-      push_response(he.response as t.SQLResponse);
+      if (he.kind !== t.Kind.SQL)
+        return;
+      result = he.response;
+      const {columns, rows, typenames, types, affectedRows} = result;
+      const count = columns.length === 0 && affectedRows !== undefined
+        ? `${affectedRows.reduce((n, value) => n + value, 0)} affected`
+        : `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+      const duration = he.received_at.getTime() - he.sent_at.getTime();
+      summary.replaceChildren(NTag({label: count, color: tagColors.success}), `${duration} ms`);
+      dataTable.update({columns, rows: rows as t.RowValue[][], typenames, types, on: {}});
+      if (data.firstChild !== copyable)
+        data.replaceChildren(copyable);
     },
     unmount() {
       for (const unmount of unmounts) {

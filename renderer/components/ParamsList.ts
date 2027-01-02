@@ -1,11 +1,31 @@
 import * as t from "@/types.ts";
+import {css} from "../lib/styles.ts";
 import {m} from "../lib/utils.ts";
-import {NIcon} from "./dataview.ts";
 import {NInput} from "./input.ts";
-import {DeleteOutline} from "./icons.ts";
+import {glyph} from "./icons.ts";
 
-declare const is_id: unique symbol;
-type ID = number & {[is_id]: true};
+const list = css(`
+  display: grid;
+  align-content: start;
+  background: var(--pane);
+  overflow: auto;
+  min-height: 0;
+`, {
+  " > input:not([type=checkbox])": "border: 0; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); min-height: 30px;",
+  " > input:focus": "box-shadow: inset 0 -1px var(--accent);",
+  " > button": "border: 0; border-bottom: 1px solid var(--hair); background: transparent; color: var(--faint); cursor: pointer;",
+  " > button:hover": "color: var(--err);",
+});
+const table = css("border-collapse: collapse; width: 100%;", {
+  " :is(th, td)": "padding: 5px 10px; text-align: left; border: 1px solid var(--hair); overflow-wrap: anywhere;",
+  " th": "background: var(--bg2); color: var(--faint); font-weight: 500;",
+});
+export function NKeyValues(rows: t.KV[]): HTMLTableElement {
+  return m("table", {class: table},
+    m("thead", {}, m("tr", {}, m("th", {}, "Name"), m("th", {}, "Value"))),
+    m("tbody", {}, rows.map(row => m("tr", {}, m("td", {}, row.key), m("td", {}, row.value)))),
+  );
+}
 
 // enabled defaults to true: rows without the field (headers, fresh rows) are
 // always on; checkbox rows carry it explicitly.
@@ -22,26 +42,18 @@ export type KVRow = t.KV & {
 export default function(props: {
   value: KVRow[],
   fixed?: boolean,
+  keyLabel?: string,
   fixedKeys?: boolean,
   checkboxes?: boolean,
   on: {
     update: (value: KVRow[]) => void,
   },
 }) {
-  const {value} = props;
+  const {value, keyLabel = "Header"} = props;
   const fixed = props.fixed ?? false;
   const checkboxes = props.checkboxes ?? false;
   const keyCol = checkboxes ? "2/3" : "1/2";
   const valueCol = checkboxes ? "3/4" : "2/3";
-
-  const gen_id: () => ID = (() => {
-    let internal_id = -1 as ID;
-    return (): ID => {
-      internal_id = internal_id + 1 as ID;
-      return internal_id;
-    };
-  })();
-  const ids = value.map(_ => gen_id());
 
   const el_row_checkbox = (row: KVRow): HTMLElement => {
     const el = m("input", {
@@ -56,15 +68,15 @@ export default function(props: {
     return el;
   };
 
-  const new_el_row = (id: ID, row: KVRow) => [
+  const new_el_row = (row: KVRow) => [
     ...(checkboxes ? [el_row_checkbox(row)] : []),
     NInput({
-      placeholder: "Header",
+      placeholder: keyLabel,
       value: row.key,
       disabled: props.fixedKeys,
       on: {
-        update: v => update_kv(id, "key", v),
-        blur: fixed ? undefined : () => unfocus_kv(id),
+        update: v => update_kv(row, "key", v),
+        blur: fixed ? undefined : () => unfocus_kv(row),
       },
       style: {gridColumn: keyCol},
     }).el,
@@ -72,62 +84,42 @@ export default function(props: {
       placeholder: "Value",
       value: row.value,
       on: {
-        update: v => update_kv(id, "value", v),
-        blur: fixed ? undefined : () => unfocus_kv(id),
+        update: v => update_kv(row, "value", v),
+        blur: fixed ? undefined : () => unfocus_kv(row),
       },
       style: {gridColumn: valueCol},
     }).el,
     ...(fixed ? [] : [m("button",
       {
-        style: {
-          gridColumn: "3/4",
-          padding: "4px 8px",
-          border: "none",
-          backgroundColor: "color-mix(in srgb, var(--err) 25%, transparent)",
-          borderRadius: "4px",
-          cursor: "pointer",
-        },
-        onclick: () => delete_kv(id),
+        title: "Delete row",
+        style: {gridColumn: "-2/-1"},
+        onclick: () => delete_kv(row),
       },
-      NIcon({
-        component: DeleteOutline,
-        color: "var(--err)",
-      }),
+      glyph("trash", 15),
     )]),
   ];
-  const el_rows = value.map((row, i) => {
-    const id = ids[i];
-    return new_el_row(id, row);
-  });
+  const el_rows = value.map(new_el_row);
 
   const add_kv = (k: string, v: string): void => {
-    const id = gen_id();
-    ids.push(id);
-    const kv = {key: k, value: v};
+    const kv: KVRow = {key: k, value: v};
     value.push(kv);
-    const el_row = new_el_row(id, kv);
+    const el_row = new_el_row(kv);
     el_rows.push(el_row);
     for (const el_child of el_row)
       el.insertBefore(el_child, el_empty[0]);
 
-    if (k !== "") {
-      const el_input = el_row[0] as HTMLInputElement;
-      el_empty[0].value = "";
-      el_input.focus();
-      el_input.selectionStart = el_input.value.length;
-    } else {
-      const el_input = el_row[1] as HTMLInputElement;
-      el_empty[1].value = "";
-      el_input.focus();
-      el_input.selectionStart = el_input.value.length;
-    }
-
+    const column = k !== "" ? 0 : 1;
+    const input = el_row[column + (checkboxes ? 1 : 0)] as HTMLInputElement;
+    el_empty[column].value = "";
+    input.focus();
+    input.selectionStart = input.value.length;
     props.on.update(value);
   };
 
   const el_empty = fixed ? [] : [
     NInput({
-      placeholder: "New Header",
+      placeholder: `New ${keyLabel}`,
+      style: {gridColumn: keyCol},
       value: "",
       on: {update: v => add_kv(v, "")},
     }).el,
@@ -138,38 +130,31 @@ export default function(props: {
     }).el,
   ];
 
-  const update_kv = (id: ID, field: "key" | "value", new_value: string) => {
-    const i = ids.findIndex(id2 => id2 === id);
-    value[i][field] = new_value;
-
+  const update_kv = (row: KVRow, field: "key" | "value", new_value: string) => {
+    row[field] = new_value;
     props.on.update(value);
   };
 
-  const el = m("div", {style: {
-    padding: "4px 8px",
-    "display": "grid",
-    gridTemplateColumns: checkboxes ? "4% 46% 50%" : fixed ? "48% 52%" : "48% 48% 4%",
-    gridColumnGap: "2px",
-    gridRowGap: "3px",
-  }}, [...el_rows, el_empty]);
+  const el = m("div", {
+    class: list,
+    style: {
+      gridTemplateColumns: `${checkboxes ? "30px " : ""}minmax(0, 2fr) minmax(0, 3fr)${fixed ? "" : " 32px"}`,
+    },
+  }, [...el_rows, el_empty]);
 
-  const delete_kv = (id: ID) => {
-    const i = ids.findIndex(id2 => id2 === id);
-    ids.splice(i, 1);
+  const delete_kv = (row: KVRow) => {
+    const i = value.indexOf(row);
+    if (i < 0)
+      return;
     value.splice(i, 1);
     for (const el_child of el_rows[i])
-      el.removeChild(el_child);
+      el_child.remove();
     el_rows.splice(i, 1);
-
     props.on.update(value);
   };
-  const unfocus_kv = (id: ID): void => {
-    const i = ids.findIndex(id2 => id2 === id);
-    const kv = value[i];
-    if (kv.key !== "" || kv.value !== "") {
-      return;
-    }
-    delete_kv(id);
+  const unfocus_kv = (row: KVRow): void => {
+    if (row.key === "" && row.value === "")
+      delete_kv(row);
   };
 
   return el;

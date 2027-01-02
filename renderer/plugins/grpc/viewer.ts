@@ -1,18 +1,30 @@
 import * as t from "@/types.ts";
 import {m, Signal} from "../../lib/utils.ts";
 import {columnFrame} from "../frames.ts";
-import ParamsList from "../../components/ParamsList.ts";
+import ParamsList, {NKeyValues} from "../../components/ParamsList.ts";
+import {glyph} from "../../components/icons.ts";
 import NButton from "../../components/button.ts";
 import {NSelect} from "../../components/input_select.ts";
 import {NInput, NInputGroup} from "../../components/input.ts";
 import {useRequest} from "../../hooks/useRequest.ts";
 import {NTabs, NSplit} from "../../components/layout.ts";
-import {NTag, NTable, NEmpty, tagColors} from "../../components/dataview.ts";
-import ViewJSON from "../../components/ViewJSON.ts";
+import {NTag, NEmpty, tagColors} from "../../components/dataview.ts";
+import ViewJSON, {NEmptyResponse, NResponseError} from "../../components/ViewJSON.ts";
+import EditorJSON from "../../components/EditorJSON.ts";
+import {NCopyable} from "../../components/copy.ts";
+import {css} from "../../lib/styles.ts";
 import {api} from "../../api.ts";
 import notification from "../../lib/notification.ts";
 
 type Request = {kind: t.Kind.GRPC} & t.GRPCRequest;
+
+const responseClass = css("display:flex; flex-direction:column; min-height:0;", {
+  " > header": "display:flex; flex:none; height:32px; align-items:center; justify-content:space-between; padding-inline:12px; font:12px var(--mono); color:var(--faint); border-bottom:1px solid var(--hair); background:var(--bg2);",
+  " > section": "overflow:auto; max-height:35%; flex:none;",
+  " > section:empty": "display:none;",
+  " > section h3": "font:12px var(--mono); color:var(--faint); padding:6px 12px;",
+  " > div": "min-height:0;",
+});
 
 function responseBadge(response: {code: number}) {
   const code = response.code;
@@ -27,7 +39,7 @@ function responseBadge(response: {code: number}) {
 
 export default function(
   el: HTMLElement,
-  show_request: Signal<boolean>, // TODO: remove, show by default
+  show_request: Signal<boolean>,
   on: {
     update: (patch: Partial<Request>) => Promise<void>,
     send: () => Promise<void>,
@@ -35,178 +47,162 @@ export default function(
 ): {
   loaded(r: t.Request): void,
   push_history_entry(he: t.HistoryEntry): void,
+  performError(message: string): void,
   unmount(): void,
 } {
   el.append(NEmpty({description: "Loading request..."}));
-
-  const el_response = NEmpty({description: "Send request to see the response."});
-  const el_view_response_body = ViewJSON("");
-  const tbody = m("tbody", {});
-  const el_metadata_table = NTable({striped: true, size: "small", "single-column": true, "single-line": false}, [
-    m("colgroup", {},
-      m("col", {style: {width: "50%"}}),
-      m("col", {style: {width: "50%"}}),
-    ),
-    m("thead", {},
-      m("tr", {},
-        m("th", {}, "NAME"),
-        m("th", {}, "VALUE"),
-      ),
-    ),
-    tbody,
-  ]);
-  const unmounts: (() => void)[] = [() => el_view_response_body.unmount()];
-  const badgeContainer = m("span", {});
-  let tabsReplaced = false;
-  const tabsElement = NTabs({
-    class: "h100",
-    tabs: [
-      {
-        name: badgeContainer,
-        disabled: true,
-      },
-      {
-        name: "Body",
-        elem: el_view_response_body.el,
-      },
-      {
-        name: "Metadata",
-        style: {flexGrow: "1"},
-        elem: el_metadata_table,
-      },
-    ],
-  });
-  const update_response = (response: t.GRPCResponse | undefined) => {
-    if (response === undefined)
-      return;
-
-    badgeContainer.replaceChildren(responseBadge(response));
-    el_view_response_body.update(response.response);
-    tbody.replaceChildren(...response.metadata.map(({key, value}) => m("tr", {},
-      m("td", {}, key),
-      m("td", {}, value),
-    )));
-
-    if (!tabsReplaced) {
-      el_response.replaceChildren(tabsElement);
-      tabsReplaced = true;
-    }
-  };
-
-  let methods: {[service: string]: string[]} = {};
-  let loading_methods = false;
+  const el_response = m("div", {class: ["h100", responseClass]}, NEmptyResponse());
+  const body = ViewJSON("");
+  const unmounts: (() => void)[] = [() => body.unmount()];
   const requestHook = useRequest<t.GRPCRequest>({initialRequest: {
     target: "",
     method: "",
     payload: "",
     metadata: [],
   }, on: {update: on.update}});
+  let generation = 0;
+  let options: {label: string, value: string}[] = [];
+  let loadedTarget: string | undefined;
+  let loadingTarget: string | undefined;
+  let id: string;
+  let targetSave: Promise<void> | undefined;
   const el_send = NButton({
     primary: true,
     on: {click: on.send},
-    disabled: true,
-  }, "Send");
+  }, glyph("play", 14), "Send");
   const targetInput = NInput({
-    placeholder: "Addr",
+    placeholder: "Server address",
     value: "",
-    on: {update: (target: string) => update_request({target})},
+    on: {
+      update: target => {targetSave = update_request({target});},
+      blur: () => {targetSave?.then(loadMethods);},
+    },
   }).el;
-  const method_select = NSelect({
-    label: "",
+  const methodSelect = NSelect<string>({
     options: [],
     placeholder: "Method",
-    disabled: loading_methods,
-    on: {update: (method: string) => update_request({method})},
+    disabled: true,
+    on: {update: method => update_request({method})},
   });
-
   const el_input_group = NInputGroup({style: {
-    gridColumn: "span 2",
     display: "grid",
-    gridTemplateColumns: "1fr 10fr 1fr",
-  }}, method_select.el, targetInput, el_send.el);
+    gridTemplateColumns: "fit-content(45%) minmax(0, 1fr) auto",
+  }}, methodSelect.el, targetInput, el_send.el);
 
-  function update_request(patch: Partial<t.GRPCRequest>): void {
+  function showMethods(methods: Record<string, string[]>): void {
+    const {method} = requestHook.requestSignal.value;
+    options = Object.entries(methods).sort(([a], [b]) => a.localeCompare(b))
+      .flatMap(([service, names]) => names.map(name => ({
+        label: `${service} / ${name}`,
+        value: `${service}/${name}`,
+      })));
+    methodSelect.el.disabled = options.length === 0;
+    if (method !== "" && !options.some(o => o.value === method))
+      options.unshift({label: method, value: method});
+    methodSelect.setOptions(options);
+    if (method !== "")
+      methodSelect.set(method);
+    else
+      methodSelect.reset();
+    methodSelect.el.title = method;
+  }
+
+  async function loadMethods(): Promise<void> {
+    const {target} = requestHook.requestSignal.value;
+    if (target === loadedTarget || target === loadingTarget || generation < 0)
+      return;
+    loadedTarget = undefined;
+    loadingTarget = undefined;
+    const current = ++generation;
+    showMethods({});
+    if (target.trim() === "")
+      return;
+    loadingTarget = target;
+    const res = await api.grpcMethods(id);
+    if (current !== generation)
+      return;
+    loadingTarget = undefined;
+    if (requestHook.requestSignal.value.target !== target)
+      return;
+    if (res.kind === "err") {
+      notification("error", "Error fetching gRPC methods", {content: res.value});
+      return;
+    }
+    loadedTarget = target;
+    showMethods(res.value);
+  }
+
+  async function update_request(patch: Partial<t.GRPCRequest>): Promise<void> {
     el_send.disabled = true;
-    requestHook.update(patch).finally(() => {
-      el_send.disabled = false;
-    }).catch(() => {
-      targetInput.value = requestHook.requestSignal.value.target;
-      try {
-        method_select.set(requestHook.requestSignal.value.method);
-      } catch {}
-      // TODO: metadata list not re-synced on failed persist (ParamsList exposes no update API)
-    });
+    try {
+      await requestHook.update(patch);
+      if (patch.method !== undefined)
+        methodSelect.el.title = patch.method;
+    } catch {
+      const {target, method} = requestHook.requestSignal.value;
+      targetInput.value = target;
+      if (method === "")
+        methodSelect.reset();
+      else if (options.some(option => option.value === method))
+        methodSelect.set(method);
+    } finally {
+      el_send.disabled = requestHook.loadingSignal.value;
+    }
   }
 
   return {
     loaded: (r: t.Request): void => {
       const request = r as Request;
+      id = r.id;
       requestHook.requestSignal.value = request;
       targetInput.value = request.target;
-      method_select.set(request.method);
-
-      loading_methods = true;
-      api.grpcMethods(r.id).then(res => {
-        loading_methods = false;
-        if (res.kind === "err") {
-          notification("error", "Error fetching GRPC methods", {content: res.value});
-          return;
-        }
-        methods = res.value;
-        method_select.setOptions(Object.entries(methods)
-          .sort(([s1], [s2]) => s1.localeCompare(s2))
-          .flatMap(([service, methods]) => [{
-            label: service,
-            value: undefined,
-            disabled: true,
-          }, ...methods.map(method => ({
-            label: method,
-            value: service + "." + method,
-          }))]));
-      }).catch(() => {
-      }).finally(() => {
-        loading_methods = false;
-        // The select is created while methods are still loading; re-enable it once they
-        // settle — unless they failed and it stayed empty (nothing to select).
-        method_select.el.disabled = Object.keys(methods).length === 0;
-      });
-
-      const el_req_tabs = NTabs({
+      loadMethods();
+      const editor = EditorJSON({
         class: "h100",
+        value: request.payload,
+        on: {update: payload => update_request({payload})},
+      });
+      unmounts.push(editor.destroy);
+      const el_req_tabs = NTabs({
         tabs: [
-          {
-            name: "Request",
-            class: "h100",
-            // elem: EditorJSON({
-            //   class: "h100",
-            //   value: request.payload,
-            //   on: {update: (payload: string) => update_request({payload})},
-            // }),
-          },
+          {name: "Request", elem: NCopyable(editor.el, () => requestHook.requestSignal.value.payload)},
           {
             name: "Metadata",
-            style: {display: "flex", flexDirection: "column", flexGrow: "1"},
-            elem: [
-              ParamsList({
-                value: request.metadata,
-                on: {update: (value: t.KV[]) => update_request({metadata: value})},
-              }),
-            ],
+            style: {overflow: "auto"},
+            elem: ParamsList({
+              keyLabel: "Key",
+              value: request.metadata.map(h => ({...h})),
+              on: {update: rows => update_request({metadata: rows.map(h => ({...h}))})},
+            }),
           },
         ],
       });
-
       const split = NSplit(el_req_tabs, el_response, {direction: "horizontal", style: {minHeight: "0"}});
       unmounts.push(() => split.unmount());
       columnFrame({el, inputGroup: el_input_group, split, show_request, unmounts});
     },
     push_history_entry(he) {
-      update_response(he.response as t.GRPCResponse);
+      if (he.kind !== t.Kind.GRPC)
+        return;
+      const {response, sent_at, received_at} = he;
+      const status = m("header", {}, responseBadge(response), `${received_at.getTime() - sent_at.getTime()} ms`);
+      const metadata = response.metadata.length === 0 ? [] : [
+        m("section", {}, m("h3", {}, "Metadata"), NKeyValues(response.metadata)),
+      ];
+      if (response.code === 0) {
+        body.update(response.response);
+        el_response.replaceChildren(status, ...metadata, body.el);
+      } else {
+        el_response.replaceChildren(status, ...metadata, NResponseError(response.response));
+      }
+    },
+    performError(message) {
+      el_response.replaceChildren(NResponseError(message));
     },
     unmount() {
-      for (const unmount of unmounts) {
+      generation = -1;
+      for (const unmount of unmounts)
         unmount();
-      }
     },
   };
 }

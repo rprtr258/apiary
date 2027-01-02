@@ -27,7 +27,7 @@ function formatEndpointLabel(endpoint: t.EndpointInfo): string {
   return pathWithTrailingSlash;
 }
 
-const endpointsCache = createSourceCache<t.EndpointInfo>(
+export const endpointsCache = createSourceCache<t.EndpointInfo>(
   id => api.requestListEndpointsHTTPSource(id),
   "Could not fetch endpoints",
 );
@@ -50,6 +50,7 @@ function toEndpointNode(id: t.RequestID, endpoint: t.EndpointInfo): Item {
   const key = endpointKey(endpoint);
   return {
     key,
+    itemKey: key,
     label: formatEndpointLabel(endpoint),
     badge: httpMethodProps(endpoint.method),
     onOpen: () => store.openViewer(key, componentType, {
@@ -89,7 +90,8 @@ export function root(id: t.RequestID): Item {
   return {
     key: "",
     label: "",
-    badge: {label: "HTTP*", color: "var(--green)"},
+    badge: {label: "HTTP/", color: "var(--green)"},
+    cached: () => (endpointsCache.get(id)?.items ?? []).map(ep => toEndpointNode(id, ep)),
     children: () => toSourceNodes(id),
     loading: () => endpointsCache.get(id)?.loading ?? false,
     refresh: () => endpointsCache.fetch(id),

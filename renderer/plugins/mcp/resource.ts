@@ -5,6 +5,10 @@ import {Container} from "../../layout/manager.ts";
 import {api} from "../../api.ts";
 import {defaultExtensions} from "../../components/editor.ts";
 import {m} from "../../lib/utils.ts";
+import NButton from "../../components/button.ts";
+import {NTabs} from "../../components/layout.ts";
+import {NCopyable} from "../../components/copy.ts";
+import {mcpFrame, mcpText} from "./frame.ts";
 
 export const componentType = "ResourceViewer";
 
@@ -22,7 +26,6 @@ export default function ResourceViewer(
   {sourceID, resource}: StateMCPResource,
 ): void {
   const el: HTMLElement = container.element;
-  el.style.overflow = "hidden";
 
   function update(doc: string): void {
     editor.dispatch({
@@ -30,7 +33,7 @@ export default function ResourceViewer(
     });
   }
 
-  const editorEl = m("div", {style: {minHeight: "0", flexGrow: "1"}});
+  const editorEl = m("div", {class: "h100"});
   const editor = new EditorView({
     parent: editorEl,
     state: EditorState.create({
@@ -42,21 +45,29 @@ export default function ResourceViewer(
     }),
   });
 
-  api.mcpReadResource(sourceID, resource.uri).then(res => {
+  let generation = 0;
+  async function read() {
+    const current = ++generation;
+    const res = await api.mcpReadResource(sourceID, resource.uri);
+    if (current !== generation)
+      return;
     if (res.kind === "err") {
       update(String(res.value));
       return;
     }
     update(res.value.contents.map(c => c.text !== "" ? c.text : c.blob).join("\n"));
-  });
+  }
 
-  el.replaceChildren(m("div", {class: "h100", style: {
-    width: "100%",
-    display: "flex",
-    flexDirection: "column",
-  }}, editorEl));
+  const refresh = NButton({primary: true, on: {click: read}}, "Read");
+  const content = NTabs({tabs: [
+    {name: "Content", elem: NCopyable(editorEl, () => editor.state.doc.toString())},
+    ...(resource.description === "" ? [] : [{name: "Description", elem: mcpText(resource.description)}]),
+  ]});
+  el.replaceChildren(mcpFrame(sourceID, "resources/read", resource.uri, refresh.el, content));
+  refresh.el.click();
 
   container.on.destroy = () => {
+    generation++;
     editor.destroy();
   };
 }

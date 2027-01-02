@@ -36,6 +36,26 @@ describe("ViewJSON", () => {
     }
   });
 
+  test("clearing the filter restores the latest response", async () => {
+    const view = ViewJSON("[]");
+    document.body.append(view.el);
+    try {
+      const field = view.el.querySelector("input") as HTMLInputElement;
+      const editor = EditorView.findFromDOM(view.el.querySelector(".cm-editor") as HTMLElement);
+      field.value = "length";
+      field.dispatchEvent(new Event("input"));
+      view.update("[1,2]");
+      await waitFor(() => editor?.state.doc.toString() === "2");
+      (view.el.querySelector(`button[title="Clear filter"]`) as HTMLButtonElement).click();
+      await waitFor(() => editor?.state.doc.toString() === "[\n  1,\n  2\n]");
+      expect(field.value).toBe("");
+      expect(document.activeElement).toBe(field);
+    } finally {
+      view.unmount();
+      view.el.remove();
+    }
+  });
+
   test("filters a stream returned by jq and reports errors", async () => {
     const response = await jq(JSON.stringify(["foo", "", "a\nb", "null"]), ".[]");
     const view = ViewJSON(response.join("\n"));

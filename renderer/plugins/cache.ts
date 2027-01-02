@@ -22,6 +22,7 @@ export type SourceCache<T> = {
   fetch(id: RequestID): Promise<void>,
   ensureFresh(ids: RequestID[]): Promise<void>,
   invalidate(id: RequestID): void,
+  drop(id: RequestID): void,
   seed(id: RequestID, res: Result<T[]>): void,
   get(id: RequestID): SourceCacheEntry<T> | undefined,
 };
@@ -35,13 +36,11 @@ export function createSourceCache<T>(
   fetcher: (id: RequestID) => Promise<Result<T[]>>,
   errorTitle: string,
 ): SourceCache<T> {
-  const cache: Record<string, SourceCacheEntry<T>> = {};
+  const cache: Partial<Record<string, SourceCacheEntry<T>>> = {};
 
   const fetch = async (id: RequestID): Promise<void> => {
-    if (!(id in cache)) {
-      cache[id] = {lastFetch: 0, items: []};
-    }
-    cache[id].loading = true;
+    const pending = {lastFetch: cache[id]?.lastFetch ?? 0, items: cache[id]?.items ?? [], loading: true};
+    cache[id] = pending;
     // Defer the notification out of the caller's frame: fetches are started
     // during tree materialization, which can run inside a changed-signal
     // subscriber generator (sidebar rebuild). A synchronous update here
@@ -49,15 +48,20 @@ export function createSourceCache<T>(
     // abort the fetch before the API call, leaving the listing stuck in
     // loading state forever.
     await Promise.resolve();
+    if (cache[id] !== pending)
+      return;
     changed.update(v => v + 1);
     const res = await fetcher(id);
+    // A newer refresh, a connection change or a seeded listing supersedes this result.
+    if (cache[id] !== pending)
+      return;
     if (res.kind === "err")
       notification("error", errorTitle, {error: res.value});
     // Failed listings count as recently attempted: if they stayed stale, every
     // changed-signal re-render of the tree would refire the fetch - an unbounded
     // retry storm. The next attempt happens after STALE_AFTER or via refresh.
     // A failed refresh keeps the previously fetched items (stale-while-error).
-    cache[id] = {lastFetch: Date.now(), loading: false, items: res.kind === "ok" ? res.value : cache[id].items};
+    cache[id] = {lastFetch: Date.now(), loading: false, items: res.kind === "ok" ? res.value : pending.items};
     changed.update(v => v + 1);
   };
 
@@ -81,6 +85,12 @@ export function createSourceCache<T>(
       await Promise.all(ids.filter(id => isStale(self, id)).map(id => fetch(id)));
     },
     invalidate,
+    drop(id) {
+      if (id in cache) {
+        delete cache[id];
+        changed.update(v => v + 1);
+      }
+    },
     seed,
     get,
   };

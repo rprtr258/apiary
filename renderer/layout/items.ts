@@ -1,7 +1,8 @@
 import {none, Option, some} from "@/option.ts";
 import {clamp, m, setDisplay} from "../lib/utils.ts";
 import {JSONValue} from "@/types.ts";
-import {ItemConfig} from "./types.ts";
+import {ItemConfig, REQUEST_TAB} from "./types.ts";
+import {glyph} from "../components/icons.ts";
 import {cls} from "./styles.ts";
 
 // Manager contract the item classes are built against. Declared here rather
@@ -49,18 +50,34 @@ export class TabImpl implements Tab {
   readonly element: HTMLElement;
   readonly componentItem: ComponentItem;
   private readonly titleEl: HTMLElement;
+  basename = "";
   readonly closeEl: HTMLElement;
 
   constructor(item: ComponentItem, title: string) {
     this.componentItem = item;
-    this.titleEl = m("div", {class: cls.tabTitle}, title);
-    this.closeEl = m("div", {class: cls.tabClose}, "×");
+    this.titleEl = m("div", {class: cls.tabTitle});
+    this.closeEl = m("div", {class: cls.tabClose, title: "Close tab"}, "×");
     this.element = m("div", {class: `${cls.tab} ${cls.tabHover}`}, this.titleEl, this.closeEl);
+    this.setTitle(title);
+    this.element.addEventListener("auxclick", e => {
+      if (e.button === 1) {
+        e.preventDefault();
+        this.closeEl.click();
+      }
+    });
   }
 
   setTitle(title: string): void {
-    this.titleEl.textContent = title;
+    const slash = this.componentItem.componentType === REQUEST_TAB ? title.lastIndexOf("/") : title.indexOf("/");
+    this.basename = title.slice(slash + 1);
+    this.element.title = title;
+    if (slash > 0 && slash < title.length - 1)
+      this.titleEl.replaceChildren(m("span", {class: cls.tabPath}, title.slice(0, slash + 1)), title.slice(slash + 1));
+    else
+      this.titleEl.textContent = title;
     this.componentItem.title = title;
+    if (this.componentItem.hasTab)
+      this.componentItem.parent?.updatePaths();
   }
 }
 
@@ -119,6 +136,8 @@ export class Stack {
   parent: RowCol | null;
   readonly element: HTMLElement;
   readonly header: HTMLElement;
+  private readonly resize: ResizeObserver;
+  private readonly updateJumps: () => void;
   readonly itemsEl: HTMLElement;
   children: ComponentItem[] = [];
   activeIndex = 0;
@@ -130,7 +149,22 @@ export class Stack {
     this.element = m("div", {class: cls.stack});
     this.header = m("div", {class: cls.header});
     this.itemsEl = m("div", {class: cls.items});
-    this.element.append(this.header, this.itemsEl);
+    const jump = (first: boolean) => m("button", {
+      class: cls.jump, title: first ? "First tab" : "Last tab",
+      style: first ? {left: "0"} : {right: "0"},
+      onclick: () => {this.header.scrollLeft = first ? 0 : this.header.scrollWidth;},
+    }, glyph(first ? "left" : "right"));
+    const left = jump(true);
+    const right = jump(false);
+    this.updateJumps = () => {
+      const {scrollLeft, scrollWidth, clientWidth} = this.header;
+      left.hidden = scrollLeft < 1;
+      right.hidden = scrollLeft + clientWidth >= scrollWidth - 1;
+    };
+    this.header.addEventListener("scroll", this.updateJumps);
+    this.resize = new window.ResizeObserver(this.updateJumps);
+    this.resize.observe(this.header);
+    this.element.append(m("div", {class: cls.tabRow}, this.header, left, right), this.itemsEl);
     this.manager.registerHit(this.element, {kind: "stack", stack: this});
     this.manager.registerHit(this.header, {kind: "tab", stack: this, tabEl: undefined});
   }
@@ -190,13 +224,31 @@ export class Stack {
     return this.activeIndex >= 0 && this.activeIndex < this.children.length ? some(this.children[this.activeIndex]) : none;
   }
 
+  updatePaths(): void {
+    const names = this.children.map(c => c.tab.basename);
+    const seen = new Set<string>();
+    const duplicate = new Set<string>();
+    for (const name of names) {
+      if (seen.has(name))
+        duplicate.add(name);
+      seen.add(name);
+    }
+    for (const [index, child] of this.children.entries())
+      child.tab.element.toggleAttribute("data-duplicate", duplicate.has(names[index]));
+  }
+
   renderActive(): void {
+    this.updatePaths();
     for (let i = 0; i < this.children.length; i++) {
       const c = this.children[i];
       const active = i === this.activeIndex;
       setDisplay(c.element, active);
       c.tab.element.classList.toggle(cls.tabActive, active);
     }
+    const current = this.children.at(this.activeIndex);
+    if (current !== undefined && this.header.scrollWidth > this.header.clientWidth)
+      current.tab.element.scrollIntoView({block: "nearest", inline: "nearest"});
+    this.updateJumps();
   }
 
   toConfig(): ItemConfig {
@@ -208,6 +260,7 @@ export class Stack {
   }
 
   destroy(): void {
+    this.resize.disconnect();
     this.manager.unregisterHit(this.element);
     this.manager.unregisterHit(this.header);
     for (const c of [...this.children]) {

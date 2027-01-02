@@ -103,6 +103,31 @@ describe("primaryKeyColumns", () => {
   });
 });
 
+test("multi-column sort cycles keep the same column geometry", () => {
+  const table = DataTable();
+  const sorts: string[] = [];
+  const on = {
+    addSort: (column: string, dir: "asc" | "desc") => {sorts.push(`${column} ${dir}`);},
+    removeSort: (column: string) => {sorts.push(column);},
+  };
+  const props = {...DATA, rows: DATA.rows as t.RowValue[][], on};
+  table.update(props);
+  const grid = requireNonNull(table.el.querySelector<HTMLElement>("[data-testid=data-container]"));
+  const widths = grid.style.gridTemplateColumns;
+  const sortName = () => grid.querySelectorAll("button")[1];
+  sortName().click();
+  for (const direction of ["asc", "desc"] as const) {
+    table.update({...props, sortColumns: [
+      {column: "id", direction: "desc", order: 1},
+      {column: "name", direction, order: 2},
+    ]});
+    expect(grid.style.gridTemplateColumns).toBe(widths);
+    expect(sortName().textContent).toBe("2");
+    sortName().click();
+  }
+  expect(sorts).toEqual(["name asc", "name desc", "name"]);
+});
+
 describe("DataTable editing", () => {
   function makeTable(): {table: ReturnType<typeof DataTable>, onEdits: (edits: t.CellUpdate[]) => void, edits: t.CellUpdate[][]} {
     const received: t.CellUpdate[][] = [];
@@ -503,7 +528,7 @@ describe("TableViewer toolbar", () => {
     expect(container.querySelectorAll<HTMLElement>("[data-testid=\"data-cell\"]").length).toBeGreaterThan(0);
     state.performError = "syntax error at or near \"==\"";
 
-    buttonByText(el, "Manual").click();
+    requireNonNull(el.querySelector<HTMLButtonElement>("[aria-label=\"Manual filter\"]")).click();
     const builderRow: HTMLElement | null = el.querySelector("[data-testid=\"filter-builder-row\"]");
     expect(builderRow?.style.display).toBe("none");
     setInput(filterExpr(el), "id ==");

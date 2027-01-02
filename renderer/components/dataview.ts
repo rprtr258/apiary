@@ -2,8 +2,8 @@ import {localKeys} from "../lib/keys.ts";
 import {requireNonNull} from "@/shared.ts";
 import {css} from "../lib/styles.ts";
 import {clone, m, DOMNode} from "../lib/utils.ts";
-import {ItemBadge} from "../plugins/item.ts";
-import {ResultInfo, FolderOpenOutlined, FolderOutlined} from "./icons.ts";
+import {Item, ItemBadge} from "../plugins/item.ts";
+import {ResultInfo, glyph} from "./icons.ts";
 
 export type TagType = "success" | "info" | "warning" | "error";
 export const tagColors: Record<TagType, string> = {
@@ -82,7 +82,7 @@ export const treeLabelClass = css(`
   white-space: nowrap;
   overflow: clip;
 `);
-const noShrinkClass = css("flex: 0 0 auto;");
+
 const treeButtonClass = css(`
   width: 100%;
   text-align: left;
@@ -91,7 +91,8 @@ const treeButtonClass = css(`
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 4px;
+  height: clamp(22px, 2.7vh, 26px);
+  padding: 0 6px 0 7px;
   color: inherit;
   font-size: inherit;
   position: relative;
@@ -100,14 +101,14 @@ const treeButtonClass = css(`
      a deep-indent drop line past a narrow row is clipped away */
   overflow-x: clip;
 `);
-const treeButtonHoverClass = css.raw(`:hover {
-  background-color: var(--sel) !important;
-}`);
-const treeDropIntoClass = css.raw(` {
-  background-color: var(--sel) !important;
-  outline: 1px dashed var(--faint);
-  outline-offset: -1px;
-}`);
+const treeButtonHoverClass = css("", {
+  ":hover:not([aria-disabled=true], [aria-current=true])": "background:var(--hover);",
+  "[aria-current=true]": "background:var(--sel); font-weight:600;",
+  "[aria-disabled=true]": "color:var(--faint); opacity:.64; cursor:default;",
+  " svg": "flex:none; color:var(--faint);",
+});
+const treeDropIntoClass = css("background:var(--sel); outline:1px dashed var(--faint); outline-offset:-1px;");
+const treeContent = css("display:flex; align-items:center; gap:5px; flex:1; min-width:0; height:100%;");
 
 export type TreeOption = {
   key: string,
@@ -116,6 +117,10 @@ export type TreeOption = {
   // Virtual items (source listings, placeholders) are neither draggable nor
   // drop targets; real requests and dirs default to draggable
   draggable?: boolean,
+  section?: Item["section"],
+  itemKey?: string,
+  source?: boolean,
+  tooltip?: string,
   tag?: ItemBadge, // baked at materialization; rendered by the sidebar tree
   loading?: boolean, // baked at materialization; drives the request-row pulse
   children?: TreeOption[],
@@ -218,6 +223,21 @@ function clearDropMarker(): void {
   dropMarker = undefined;
 }
 
+function treeRowContent(v: TreeOption, level: number, expanded: boolean, render: NTreeProps["render"]) {
+  const branch = v.children !== undefined;
+  const indicator = () => {
+    if (!branch)
+      return v.section !== undefined && v.disabled === true ? m("span", {style: {width: "12px"}}) : null;
+    if (v.source === true || v.section !== undefined)
+      return glyph(expanded ? "down" : "right", 12);
+    return glyph(expanded ? "folderOpen" : "folder", 16);
+  };
+  return m("span", {class: treeContent, style: {
+    paddingLeft: `${level*17 + (v.section !== undefined && v.itemKey !== undefined ? 21 : 0)}px`,
+    fontWeight: branch && (v.draggable ?? true) ? "600" : undefined,
+  }}, indicator(), render(v, level, expanded));
+}
+
 export function NTree(props: NTreeProps) {
   const rows: FlatRow[] = [];
   function flatten(options: TreeOption[], level: number, parent: TreeOption | undefined): void {
@@ -241,11 +261,13 @@ export function NTree(props: NTreeProps) {
 
     const button = m("span",
       {
-        class: `${treeButtonClass}`,
+        class: [treeButtonClass, treeButtonHoverClass],
+        role: "treeitem",
+        title: v.tooltip ?? v.label,
         style: {
           boxSizing: "border-box",
         },
-        tabIndex: 0,
+        tabIndex: v.disabled === true ? -1 : 0,
         draggable,
         ondragstart: (e: DragEvent) => {
           treeDrag = v;
@@ -291,7 +313,9 @@ export function NTree(props: NTreeProps) {
         },
         onclick: (e: Event) => {
           e.stopPropagation();
-          if (isDir) {
+          if (v.disabled === true)
+            return;
+          if (isDir && (v.source !== true || (e.target as Element).closest("svg") !== null)) {
             const newKeys = isExpanded
               ? props.defaultExpandedKeys.filter(k => k !== v.key)
               : [...props.defaultExpandedKeys, v.key];
@@ -305,17 +329,37 @@ export function NTree(props: NTreeProps) {
           props.on.context_menu?.(v, e);
         } : undefined,
       },
-      m("div", {style: {width: `${level * 1.5}em`, minWidth: "0", flexShrink: "1"}}, " "),
-      m("span", {class: treeButtonHoverClass, style: {display: "flex", flex: "1", minWidth: "0", height: "100%"}},
-        isDir ? NIcon({
-          component: isExpanded ? FolderOpenOutlined : FolderOutlined,
-          size: 20,
-          class: noShrinkClass,
-        }) : null,
-        props.render(v, level, isExpanded),
-      ),
+      treeRowContent(v, level, isExpanded, props.render),
     );
-    localKeys(button).bind(["enter", "space"], e => {
+    button.dataset["key"] = v.key;
+    if (v.itemKey !== undefined)
+      button.dataset["itemKey"] = v.itemKey;
+    if (v.disabled === true)
+      button.setAttribute("aria-disabled", "true");
+    if (isDir)
+      button.setAttribute("aria-expanded", String(isExpanded));
+    const keys = localKeys(button);
+    keys.stopCallback = e => e.ctrlKey || e.altKey || e.metaKey || e.shiftKey;
+    keys.bind(["up", "down"], (e, key) => {
+      e.preventDefault();
+      const step = key === "up" ? -1 : 1;
+      let next = rows.indexOf(row) + step;
+      while (rows[next]?.option.disabled === true)
+        next += step;
+      rows[next]?.el?.focus();
+    });
+    keys.bind(["left", "right"], (e, key) => {
+      e.preventDefault();
+      if (isDir && isExpanded === (key === "left")) {
+        const newKeys = isExpanded ? props.defaultExpandedKeys.filter(k => k !== v.key) : [...props.defaultExpandedKeys, v.key];
+        props.on["update:expanded-keys"](newKeys);
+      } else if (key === "left") {
+        rows.find(r => r.option === row.parent)?.el?.focus();
+      } else if (isExpanded) {
+        row.next?.el?.focus();
+      }
+    });
+    keys.bind(["enter", "space"], e => {
       e.preventDefault();
       button.click();
     });
@@ -327,7 +371,8 @@ export function NTree(props: NTreeProps) {
   // drops on rows bubble here, and the marker (set by row dragover) names the
   // hovered row; with no marker the drop is the root area.
   return m("div", {
-    style: {minHeight: "100%"},
+    role: "tree",
+    style: {minHeight: "100%", boxSizing: "border-box", padding: "4px"},
     ondragover: (e: DragEvent) => {
       if (treeDrag === undefined)
         return;
@@ -362,10 +407,6 @@ export function StatusLabel() {
       el.style.color = isSuccess ? "var(--green)" : "var(--err)";
     },
   };
-};
-
-export function NTable(props: Record<string, unknown>, children: DOMNode[]) {
-  return m("table", props, children);
 };
 
 export function NTooltip(

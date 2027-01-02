@@ -2,13 +2,15 @@ import {m, DOMNode} from "../lib/utils.ts";
 import {css, setClass} from "../lib/styles.ts";
 
 // Shared base for every text-entry control (NInput, NSelect, NSelectInput) —
-// recessed bg2 field, hairline border, accent focus, no glow. Status classes
+// recessed field, hairline border, accent focus, no glow. Status classes
 // below re-declare border-color on :focus so they win over the base focus rule
 // (equal specificity, later in the stylesheet).
 export const inputBase = css(`
   font: inherit;
   color: var(--ink);
-  background: var(--bg2);
+  background: var(--pane);
+  box-sizing: border-box;
+  min-width: 0;
   border: 1px solid var(--hair);
   padding: 4px 8px;
   outline: none;
@@ -65,6 +67,16 @@ export function NInput(props: NInputProps) {
   };
 }
 
+const address = css("flex:none; min-width:0; min-height:34px; background:var(--bg2); border-bottom:1px solid var(--hair);", {
+  " > *": "min-width:0; min-height:34px;",
+  " :is(input:not([type=checkbox]), select, button)": "border-radius:0; border:0; border-right:1px solid var(--hair); height:100%; min-height:34px; padding-inline:10px;",
+  " input:not([type=checkbox])": "background:var(--bg); font:13px var(--mono);",
+  " select": "background:var(--bg2); font-weight:600; cursor:pointer;",
+  " button:has(svg)": "display:inline-flex; align-items:center; justify-content:center; gap:6px;",
+  " button:last-child": "border-right:none; padding-inline:16px;",
+  " :is(input, select):focus": "box-shadow:inset 0 -2px var(--accent);",
+});
+
 export function NInputGroup(props: {style: Partial<CSSStyleDeclaration>}, ...children: DOMNode[]) {
-  return m("div", props, children);
+  return m("div", {class: address, ...props}, children);
 }

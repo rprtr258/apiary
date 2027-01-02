@@ -8,5 +8,5 @@ export const jqPlugin: Plugin = {
   frame: (args) => RequestJQ(args.el, args.show_request, args.on),
   tabModifiers: [eyeTabModifier],
   viewers: {},
-  root: () => ({key: "", label: "", badge: {label: "JQ", color: "var(--type)"}}),
+  root: () => ({key: "", label: "", badge: {label: "JQ", color: "var(--warn)"}}),
 };

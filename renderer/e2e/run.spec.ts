@@ -28,7 +28,7 @@ const test = base.extend<Fixtures>({
   openRequest: async ({page, url, createRequest}, use) => {
     await use(async (name: string) => {
       await createRequest("HTTP", name);
-      await page.locator("input[placeholder='URL']").fill(url);
+      await page.locator("input[placeholder='URL']:visible").fill(url);
       await page.locator(".lm_header .lm_tab", {hasText: name}).click();
     });
   },
@@ -55,6 +55,15 @@ test("ctrl+enter performs the current request", async ({page, openRequest}) => {
   expect(errors).toEqual([]);
 });
 
+test("Ctrl+Enter from the tree keeps the active request", async ({page, openRequest}) => {
+  await openRequest("first-request");
+  await openRequest("second-request");
+  const first = page.getByRole("treeitem").filter({hasText: "first-request"});
+  await first.press("Control+Enter");
+  await page.waitForSelector("text=200", {timeout: 10*1000});
+  await expect(page.getByRole("treeitem").filter({hasText: "second-request"})).toHaveAttribute("aria-current", "true");
+});
+
 test("command palette Run performs the current request", async ({page, openRequest}) => {
   const errors = useErrors(page);
 
@@ -76,4 +85,23 @@ test("app shortcuts skip plain text inputs", async ({page, openRequest}) => {
   await openRequest("input-shortcuts");
   await page.getByPlaceholder("URL", {exact: true}).press("Control+Shift+p");
   await expect(page.getByPlaceholder("Type a command or search...")).toBeHidden();
+});
+
+test("settings keeps tab commands without targeting a background request", async ({page, openRequest}) => {
+  await openRequest("background");
+  await page.getByTitle("Settings (Ctrl+,)").click();
+  await page.getByRole("checkbox", {name: "Show shortcut bar"}).check();
+  const run = page.locator("footer").getByRole("button", {name: /Run/});
+  await expect(run).toBeHidden();
+  await page.locator(".lm_tab", {hasText: "Settings"}).click();
+  await pressWith(page, ["Control", "Shift"], "KeyP");
+  await expect(page.getByText("Close tab", {exact: true})).toBeVisible();
+  await expect(page.getByText("Run", {exact: true})).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.locator(".lm_tab", {hasText: "background"}).click();
+  await expect(run).toBeVisible();
+  await page.getByPlaceholder("URL", {exact: true}).press("F6");
+  await expect(page.getByRole("treeitem").filter({hasText: "background"})).toBeFocused();
+  await page.keyboard.press("F6");
+  await expect(page.locator("#layoutContainer :focus")).toHaveCount(1);
 });

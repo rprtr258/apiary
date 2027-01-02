@@ -302,7 +302,7 @@ describe("CommandPalette", () => {
     expect(modalText).toContain("Grouped Item");
   });
 
-  test("does not show group prefix when custom prefix exists", () => {
+  test("keeps the searchable group prefix next to the command icon", () => {
     const items = () => [
       {
         label: "Starred Item",
@@ -320,9 +320,14 @@ describe("CommandPalette", () => {
     palette.visible = true;
 
     const modalText = palette.el.textContent;
-    expect(modalText).not.toContain("Favorites:");
+    expect(modalText).toContain("Favorites:");
     expect(modalText).toContain("⭐");
     expect(modalText).toContain("Starred Item");
+    const input = requireNonNull(palette.el.querySelector("input"));
+    input.value = "favorites: starred";
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+    input.dispatchEvent(keyEvent("Enter"));
+    expect(closeMock).toHaveBeenCalledTimes(1);
   });
 
   test("handles blur event when focus moves to item", () => {
@@ -470,9 +475,9 @@ describe("Footer", () => {
     expect(footerDivs.length).toBe(3);
 
     const footerText = footer.textContent;
-    expect(footerText).toContain("to select");
-    expect(footerText).toContain("to navigate");
-    expect(footerText).toContain("to close");
+    expect(footerText).toContain("Select");
+    expect(footerText).toContain("Navigate");
+    expect(footerText).toContain("Close");
 
     const kbdElements = footer.querySelectorAll("kbd");
     expect(kbdElements.length).toBe(4);

@@ -44,6 +44,7 @@ apiary is a cross-platform desktop application for managing various API requests
     - `redissql.ts`: SQL-over-redis engine loader
   - `renderer/`: Vanilla TypeScript UI components and logic
     - `plugins/`: frontend plugin registry (`index.ts` registry, `source.ts` source Item tree + virtual keys + listing facade, `cache.ts` source-cache engine, `frames.ts` shared viewer-frame scaffolds, one `<kind>/` directory per kind: `index.ts` registration (root item carrying the kind badge) + `viewer.ts` frame UI for pane factories/menu entries/source listings).
+    - `settings.ts`: appearance preferences are stored per Electron profile. Use the shared color variables and the controls in `components/` for all plugins. Source plugins expose already loaded items to the open palette via `Item.cached`. Keep that lookup free of network calls.
     - `hooks/`: headless state hooks (`useRequest`) shared by components and plugin viewers.
   - `shared/`: Shared types and utilities (`types.ts` with the `Kind` enum, imported as `@/types.ts`).
   - `internal/redissql/wasm/`: the only Go module, building the engine for `GOOS=js GOARCH=wasm`; exposes `redissqlQuery(dsn, dbIndex, query)` and calls back into the host via `redisCall`.
@@ -52,6 +53,7 @@ apiary is a cross-platform desktop application for managing various API requests
 
 ## Code Style
 
+- **UI design**: Read [DESIGN.md](DESIGN.md) before changing the renderer. Apply shared patterns across request kinds and check existing workflows against the visual review checklist.
 - **TypeScript**: Strict mode, double quotes, const over let, prefer functional style (e.g., `data.map(item => item.value)`), no frameworks, direct DOM APIs.
 - **Styles**: Define styles via the `css`/`css.raw` utilities from `renderer/lib/styles.ts` instead of hardcoding them (no manual `<style>` injection, inline `style` only for dynamic values).
 - **General**: Modular code, backend/frontend separation, immutable variables, pure functions where possible.

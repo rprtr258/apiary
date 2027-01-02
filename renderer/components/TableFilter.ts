@@ -1,13 +1,31 @@
 import * as t from "@/types.ts";
-import {m} from "../lib/utils.ts";
+import {m, s} from "../lib/utils.ts";
 import {NSelect, NSelectInput} from "./input_select.ts";
 import {NInput} from "./input.ts";
-import NButton from "./button.ts";
+import {css} from "../lib/styles.ts";
 
 // Operators that compare against the value input, in display order; the null
 // checks take no value and apply as soon as they are selected.
 const VALUE_OPS: t.FilterOp[] = ["=", "!=", "like", "not like", "<", "<=", ">", ">=", "in"];
 const NULL_OPS: t.FilterOp[] = ["is null", "is not null"];
+
+const controls = css(`
+  display: flex;
+  flex: 1 1 340px;
+  min-width: 0;
+  align-items: stretch;
+  background: var(--bg);
+`, {
+  " :is(input, select, button)": "height: 32px; border: 0; border-radius: 0; box-sizing: border-box; border-right: 1px solid var(--hair); font: 12px monospace; min-width: 0; background: transparent;",
+  " :is(input:focus, select:focus-visible, button:focus-visible)": "box-shadow: inset 0 -2px var(--accent);",
+  " select": "flex: none; background: var(--bg2); gap: 5px;",
+  " button": "width: 35px; display: grid; place-items: center; flex: none; color: var(--accent); background: var(--bg2); cursor: pointer;",
+  " button:is(:hover, [aria-pressed=true])": "background: var(--sel);",
+});
+
+function operatorWidth(op: t.FilterOp): string {
+  return `${Math.max(58, op.length * 8 + 36)}px`;
+}
 
 /** Filter bar for the table viewer: a "Manual" toggle plus a column picker,
  * operator picker and value input. Builder mode filters one column with one
@@ -58,7 +76,7 @@ export default function TableFilter(
     placeholder: "Column",
     options: () => columns().map(c => ({label: c.name, value: c.name})),
     value: "",
-    style: {width: "140px", flexShrink: "0"},
+    style: {flex: "0 1 152px"},
     on: {update: c => {
       column = c;
       // Null checks are not offered for NOT NULL columns: drop a selected
@@ -72,10 +90,6 @@ export default function TableFilter(
       schedule();
     }},
   });
-  // Which operators are offered depends on the picked column's nullability,
-  // so the op select is rebuilt on column changes; it keeps a fixed width
-  // because a native select sizes to its widest option, and the option set
-  // (widest entry "is not null") changes when nullability does.
   const el_op_slot = m("div", {style: {display: "contents"}});
   function rebuildOpSelect(): void {
     const col = columns().find(c => c.name === column);
@@ -83,9 +97,10 @@ export default function TableFilter(
       options: (col !== undefined && !col.nullable ? VALUE_OPS : [...VALUE_OPS, ...NULL_OPS])
         .map(o => ({label: o, value: o})),
       label: op,
-      style: {width: "110px", flexShrink: "0"},
+      style: {width: operatorWidth(op)},
       on: {update: next => {
         op = next;
+        select.el.style.width = operatorWidth(op);
         // Null checks ignore the value input: disable and clear it so the
         // stored value cannot leak into a later operator switch.
         const nullOp = !VALUE_OPS.includes(op);
@@ -103,7 +118,7 @@ export default function TableFilter(
   rebuildOpSelect();
   const el_value = NInput({
     placeholder: "Value",
-    style: {flex: "1 1 120px", minWidth: "80px"},
+    style: {flex: "1 1 120px"},
     on: {update: v => {
       value = v;
       if (column === "")
@@ -128,19 +143,18 @@ export default function TableFilter(
   const el_manual = m("div", {"data-testid": "filter-manual-row", style: {display: "none", alignItems: "center", flex: "1", minWidth: "0"}},
     el_expr,
   );
-  // One toggle button switching between structured and manual mode. Both
-  // words are stacked in one grid cell inside the label so the button keeps
-  // a constant width regardless of the current mode.
-  const el_label_manual = m("span", {style: {gridArea: "1 / 1"}}, "Manual");
-  const el_label_builder = m("span", {style: {gridArea: "1 / 1"}}, "Structured");
-  const el_toggle = NButton({on: {click: () => setManual(!manual)}},
-    m("span", {style: {display: "inline-grid"}}, el_label_manual, el_label_builder));
+  const glyph = s("path", {});
+  const el_toggle = m("button", {onclick: () => setManual(!manual)},
+    s("svg", {width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round"}, glyph),
+  );
 
   function renderMode(): void {
     el_builder.style.display = manual ? "none" : "flex";
     el_manual.style.display = manual ? "flex" : "none";
-    el_label_manual.style.visibility = manual ? "hidden" : "";
-    el_label_builder.style.visibility = manual ? "" : "hidden";
+    el_toggle.title = manual ? "Structured filter" : "Manual filter";
+    el_toggle.setAttribute("aria-label", el_toggle.title);
+    el_toggle.setAttribute("aria-pressed", String(manual));
+    glyph.setAttribute("d", manual ? "M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18" : "M3 5h18l-7 8v6l-4 2v-8z");
   }
   // Builder filter as editable text ("column op value", "column is null")
   // for carrying it into the manual expression; empty when the builder holds
@@ -180,8 +194,8 @@ export default function TableFilter(
   el_value.setAttribute("data-testid", "filter-value");
   el_expr.setAttribute("data-testid", "filter-expr");
 
-  const el = m("div", {style: {display: "flex", alignItems: "center", flexWrap: "wrap", minHeight: "30px"}},
-    el_toggle.el,
+  const el = m("div", {class: controls},
+    el_toggle,
     el_builder,
     el_manual,
   );

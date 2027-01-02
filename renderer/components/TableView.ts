@@ -2,15 +2,14 @@ import {localKeys} from "../lib/keys.ts";
 import * as t from "@/types.ts";
 import {none, Option, some} from "@/option.ts";
 import {api} from "../api.ts";
-import {clamp, deepEquals, DOMNode, m, setDisplay, signal} from "../lib/utils.ts";
+import {clamp, deepEquals, DOMNode, m, s, setDisplay, signal} from "../lib/utils.ts";
 import {css} from "../lib/styles.ts";
 import notification from "../lib/notification.ts";
 import NButton from "./button.ts";
 import {inputBase} from "./input.ts";
+import {picker} from "./input_select.ts";
 import {NScrollbar, NTabs} from "./layout.ts";
 import TableFilter from "./TableFilter.ts";
-import {NIcon} from "./dataview.ts";
-import {CheckSquareOutlined, ClockCircleOutlined, FieldNumberOutlined, ItalicOutlined, QuestionCircleOutlined} from "./icons.ts";
 import {Container} from "../layout/manager.ts";
 
 function render(v: t.RowValue): DOMNode {
@@ -18,9 +17,9 @@ function render(v: t.RowValue): DOMNode {
   case v === null:
     return m("span", {style: {color: "var(--faint)"}}, "(NULL)");
   case typeof v === "boolean":
-    return v ? "✅" : "❌";
+    return m("span", {style: {color: v ? "var(--ok)" : "var(--faint)"}}, String(v));
   case typeof v === "number":
-    return m("span", {style: {color: "var(--err)"}}, String(v));
+    return String(v);
   case typeof v === "string":
     return v;
   case v instanceof Date:
@@ -33,155 +32,112 @@ function render(v: t.RowValue): DOMNode {
   }
 }
 
-function render_column(c: string, typ: string) {
-  return m("div",
-    {
-      style: {
-        display: "flex",
-        justifyContent: "center",
-        gap: "0.5em",
-        overflow: "clip",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
-        cursor: "default",
-        padding: "3px 5px",
-      },
-      title: `${c} : ${typ}`,
-    },
-    c,
-    m("div", {}, NIcon({
-      size: 15,
-      color: "var(--faint)",
-      component:
-        typ === "number" ? FieldNumberOutlined :
-        typ === "string" ? ItalicOutlined :
-        typ === "bool" ? CheckSquareOutlined :
-        typ === "time" ? ClockCircleOutlined :
-        QuestionCircleOutlined,
-    })),
-  );
-}
+const columnHeader = css(`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 30px;
+  box-sizing: border-box;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--hair);
+  padding: 0 6px 0 10px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: default;
+`, {
+  " > :is(span, small)": "overflow: clip; text-overflow: ellipsis; min-width: 0;",
+  " > span": "flex-shrink: 0; max-width: 100%;",
+  " > small": "color: var(--faint); font-size: 10px; font-weight: 400;",
+  ":has(button) > span": "max-width: calc(100% - 44px);",
+  ":hover button": "color: var(--accent);",
+});
+const sortButton = css(`
+  display: flex;
+  align-items: center;
+  flex: none;
+  justify-content: flex-end;
+  gap: 1px;
+  margin-left: auto;
+  width: 30px;
+  height: 100%;
+  color: var(--faint);
+  font: 600 11px monospace;
+  border: none;
+  background: none;
+  cursor: pointer;
+`, {
+  "[aria-pressed=true]": "color: var(--accent);",
+  ":focus-visible": "outline: 1px solid var(--accent); outline-offset: -2px;",
+});
 
-const column_type_icons: Partial<Record<t.ColumnType, SVGSVGElement>> = {
-  [t.ColumnType.NUMBER]: FieldNumberOutlined,
-  [t.ColumnType.STRING]: ItalicOutlined,
-  [t.ColumnType.BOOLEAN]: CheckSquareOutlined,
-  [t.ColumnType.TIME]: ClockCircleOutlined,
-  [t.ColumnType.JSON]: QuestionCircleOutlined, // TODO: json icon
-  [t.ColumnType.UNKNOWN]: QuestionCircleOutlined,
-};
-
-type SortHandlers = {
-  addSort: (direction: "asc" | "desc") => void,
-  removeSort: () => void,
-};
-
-function render_column_with_sort(
-  c: string,
-  typ: t.ColumnType,
-  typename: string,
-  sortInfo: {direction: "asc" | "desc", order: number} | undefined,
-  {addSort, removeSort}: SortHandlers,
+function renderColumn(
+  column: string,
+  type: string,
+  sort: SortColumn | undefined,
+  {addSort, removeSort}: DataTableProps["on"],
 ) {
-  const isSorted = sortInfo !== undefined;
-  const sortDirection = sortInfo?.direction;
-  const sortOrder = sortInfo?.order;
-
-  return m("div",
-    {
-      style: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: "0.5em",
-        overflow: "clip",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
-        cursor: "default",
-        padding: "3px 5px",
-      },
-      title: (() => {
-        const dir = sortDirection === "asc" ? "ascending" : "descending";
-        const priority = sortOrder !== undefined && sortOrder > 1 ? `, priority ${sortOrder}` : "";
-        return `${c} : ${typename}${isSorted ? ` (Sorted ${dir}${priority})` : ""}`;
-      })(),
-    },
-    m("div",
-      {style: {
-        display: "flex",
-        alignItems: "center",
-        gap: "0.3em",
-        flex: "1",
-        minWidth: "0",
-      }},
-      c,
-      m("div", {}, NIcon({
-        size: 15,
-        color: "var(--faint)",
-        component: column_type_icons[typ] ?? QuestionCircleOutlined,
-      })),
-    ),
-    m("div",
-      {style: {
-        display: "flex",
-        alignItems: "center",
-        gap: "0.2em",
-        flexShrink: "0",
-      }},
-      sortOrder !== undefined && sortOrder > 1 ? m("span", {
-        style: {
-          fontSize: "0.7em",
-          backgroundColor: "color-mix(in srgb, var(--accent) 30%, transparent)",
-          color: "var(--ink)",
-          borderRadius: "50%",
-          width: "1.2em",
-          height: "1.2em",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginRight: "0.2em",
-        },
-        title: `Sort priority: ${sortOrder}`,
-      }, sortOrder.toString()) : null,
-
-      // Unified sort button (cycles: none -> asc -> desc -> none)
-      m("button", {
-        style: {
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          padding: "0.2em",
-          fontSize: "0.8em",
-          color: isSorted ? "var(--accent)" : "var(--faint)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        },
-        title: isSorted
-          ? (sortDirection === "asc" ? "Sort descending (Z-A, 9-0)" : "Remove sort")
-          : "Sort ascending (A-Z, 0-9)",
-        onclick: (e: Event) => {
-          e.stopPropagation();
-          // Fallback for backward compatibility
-          if (!isSorted) {
-            addSort("asc");
-          } else if (sortDirection === "asc") {
-            addSort("desc");
-          } else {
-            removeSort();
-          }
-        },
-      }, sortDirection === "desc" ? "×" : "↑"),
-    ),
+  const title = `${column} : ${type}`;
+  const header = m("div", {class: columnHeader, title},
+    m("span", {}, column),
+    m("small", {}, type),
   );
+  if (addSort === undefined && removeSort === undefined)
+    return header;
+
+  const asc = sort?.direction === "asc";
+  if (sort !== undefined)
+    header.title += ` (Sorted ${asc ? "ascending" : "descending"}, priority ${sort.order})`;
+  const action = sort === undefined ? "Sort ascending (A-Z, 0-9)" : asc ? "Sort descending (Z-A, 9-0)" : "Remove sort";
+  const path = sort === undefined ? "M7 9l5-5 5 5M7 15l5 5 5-5" : asc ? "M12 20V4m-7 7 7-7 7 7" : "M12 4v16m-7-7 7 7 7-7";
+  const button = m("button", {
+    class: sortButton,
+    title: action,
+    onclick: () => {
+      if (sort?.direction === "desc")
+        removeSort?.(column);
+      else
+        addSort?.(column, asc ? "desc" : "asc");
+    },
+  }, sort === undefined ? null : String(sort.order),
+  s("svg", {width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round"},
+    s("path", {d: path}),
+  ));
+  button.setAttribute("aria-label", `${column}: ${action}`);
+  button.setAttribute("aria-pressed", String(sort !== undefined));
+  header.append(button);
+  return header;
 }
+
+const dataGrid = css("display: grid; width: max-content;", {
+  " > :where(td)": `
+    min-width: 0;
+    height: 28px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--hair);
+    background: var(--pane);
+    padding: 0 10px;
+    color: var(--ink);
+    font: 12.5px/27px var(--mono);
+    white-space: nowrap;
+    overflow: clip;
+    text-overflow: ellipsis;
+  `,
+  " > td:hover": "background: var(--sel);",
+  " > td:has(input, select)": "position: relative;",
+  " > td > :is(input, select)": "position: absolute; inset: 0; width: 100%; height: 100%; font: inherit; padding: 0 9px; box-sizing: border-box; text-align: inherit;",
+});
 
 type DataTableProps = {
   columns: string[],
   typenames: string[],
   types: t.ColumnType[],
   rows: t.RowValue[][],
-  sortColumns?: {column: string, direction: "asc" | "desc", order: number}[],
+  sortColumns?: SortColumn[],
   on: {
     addSort?: (column: string, direction: "asc" | "desc") => void,
     removeSort?: (column: string) => void,
@@ -190,10 +146,10 @@ type DataTableProps = {
 
 const split_styles = {
   default: css(`
-    background-color: transparent;
-  `),
+    background: linear-gradient(to right, transparent 2px, var(--hair) 2px 3px, transparent 3px);
+  `, {":hover": "background: var(--accent);"}),
   selected: css(`
-    background-color: var(--sel);
+    background-color: var(--accent);
   `),
 };
 
@@ -204,8 +160,8 @@ type EditableConfig = {
 };
 
 const edited_cell_style = css(`
-  outline: 2px solid var(--warn);
-  outline-offset: -2px;
+  background: color-mix(in srgb, var(--warn) 12%, var(--pane));
+  box-shadow: inset 0 -2px var(--warn);
 `);
 const invalid_cell_style = css(`
   outline: 2px solid var(--err);
@@ -247,9 +203,7 @@ export function primaryKeyColumns(schema: t.TableSchema): string[] {
 
 export function DataTable() {
   const el_table = m("div", {
-    style: {
-      display: "grid",
-    },
+    class: dataGrid,
     "data-testid": "data-container",
   });
   const el = m("div", {
@@ -282,7 +236,7 @@ export function DataTable() {
     if (resizingColumnIndex.isNone()) return;
 
     const delta = e.clientX - startX;
-    columnWidths[resizingColumnIndex.value] = Math.max(50, startWidth + delta);
+    columnWidths[resizingColumnIndex.value] = Math.max(72, startWidth + delta);
 
     // Coalesce the layout write to one frame.
     if (resizeFrame === 0) {
@@ -304,7 +258,7 @@ export function DataTable() {
   }
 
   function updateColumnWidths() {
-    el_table.style.gridTemplateColumns = columnWidths.flatMap(w => [w, 5]).map(w => `${w}px`).join(" ");
+    el_table.style.gridTemplateColumns = columnWidths.flatMap(w => [w, 1]).map(w => `${w}px`).join(" ");
   }
 
   function rowKeyOf(j: number): string {
@@ -415,11 +369,7 @@ export function DataTable() {
     };
 
     if (lastProps.types[i] === t.ColumnType.BOOLEAN) {
-      const select = m("select", {"data-testid": "cell-select", style: {
-        width: "100%",
-        boxSizing: "border-box",
-        fontSize: "12pt",
-      }});
+      const select = m("select", {"data-testid": "cell-select", class: [inputBase, picker]});
       for (const v of [true, false])
         select.append(m("option", {value: String(v)}, String(v)));
       select.value = String(original === true);
@@ -441,11 +391,7 @@ export function DataTable() {
     }
 
     const input = m("input", {"data-testid": "cell-input", class: inputBase, type: "text", style: {
-      width: "100%",
-      boxSizing: "border-box",
-      fontSize: "12pt",
       border: isInvalid ? "1px solid var(--err)" : "1px solid var(--accent)",
-      padding: "0 3px",
     }});
     input.value = initialRaw !== undefined ? initialRaw :
       original === null ? "" :
@@ -488,12 +434,7 @@ export function DataTable() {
     const td = m("td", {
       style: {
         cursor: editable === undefined ? "default" : "cell",
-        fontSize: "12pt",
-        padding: "3px 5px",
-        overflow: "clip",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
-        backgroundColor: j % 2 === 0 ? "var(--row-even)" : "",
+        textAlign: typeof r[i] === "number" ? "right" : "left",
       },
       "data-testid": "data-cell",
     }, render(edited ? editedValue : r[i] ?? null));
@@ -516,20 +457,23 @@ export function DataTable() {
     if (lastProps === undefined)
       return;
 
-    const {columns, rows, typenames, types, sortColumns = [], on: {addSort, removeSort}} = lastProps;
+    const {columns, rows, typenames, types, sortColumns = [], on} = lastProps;
+    const sortable = on.addSort !== undefined || on.removeSort !== undefined;
     if (columnWidths.length !== columns.length) {
       columnWidths = columns.map((c, i) => clamp(
         Math.max(
-          c.length*12,
-          rows.reduce((width, r) => Math.max(String(r[i]).length, width), 0)*10,
+          Math.ceil(c.length * 7.5 + Math.min((typenames[i] === "" ? types[i] : typenames[i]).length, 16) * 6.5) + (sortable ? 70 : 30),
+          rows.reduce((width, r) => Math.max(r[i] instanceof Date ? 24 : String(r[i]).length, width), 0) * 8 + 20,
         ),
-        50,
-        200,
+        88,
+        300,
       ));
       resizeHandles = columnWidths.map((_, i) => {
         const handle = m("div", {
           style: {
             width: "5px",
+            marginLeft: "-2px",
+            zIndex: "2",
             cursor: "col-resize",
             pointerEvents: "auto",
           },
@@ -566,18 +510,7 @@ export function DataTable() {
     const fragment = document.createDocumentFragment();
     for (const [i, c] of columns.entries()) {
       fragment.append(
-        addSort !== undefined || removeSort !== undefined
-          ? render_column_with_sort(
-              c,
-              types[i],
-              typenames[i],
-              sortColumnMap.get(c),
-              {
-                addSort: dir => addSort?.(c, dir),
-                removeSort: () => removeSort?.(c),
-              },
-            )
-          : render_column(c, types[i]),
+        renderColumn(c, typenames[i] === "" ? types[i] : typenames[i], sortColumnMap.get(c), on),
         resizeHandles[i],
       );
     }
@@ -613,6 +546,38 @@ export function DataTable() {
     },
   };
 }
+
+const tableBar = css(`
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+`);
+const pagination = css(`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-left: auto;
+  color: var(--faint);
+  font: 11.5px monospace;
+`, {
+  " button": "height: 32px; border: none; border-radius: 0; padding: 0 10px; font: 12px sans-serif;",
+  " span": "white-space: nowrap;",
+});
+const tableNotice = css(`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+  flex: none;
+`);
 
 const pageSize = 100;
 
@@ -689,7 +654,7 @@ export default function(
   const showingRows = () => {
     const start = totalRows.value === 0 ? 0 : currentPage.value * pageSize + 1;
     const end = Math.min(start + pageSize - 1, totalRows.value);
-    return `Showing rows ${start}-${end} of ${totalRows.value}`;
+    return `${start}–${end} of ${totalRows.value}`;
   };
 
   const prevButton = NButton({
@@ -731,17 +696,17 @@ export default function(
     notification("info", "Update script copied to clipboard", {});
   }
 
-  const editCountSpan = m("span", {style: {fontSize: ".85em", color: "var(--faint)"}});
+  const editCountSpan = m("span", {style: {color: "var(--warn)"}});
   const applyButton = NButton({primary: true, on: {click: () => onApply()}}, "Apply");
   const copyButton = NButton({on: {click: () => onCopy()}}, "Copy");
   const cancelButton = NButton({on: {click: () => dataTable.clearEdits()}}, "Cancel");
-  const el_edits = m("div", {style: {display: "flex", gap: "0.5em", alignItems: "center"}},
+  const el_edits = m("div", {class: tableNotice},
     editCountSpan,
     applyButton.el,
     copyButton.el,
     cancelButton.el,
   );
-  const bannerSpan = m("span", {style: {fontSize: ".85em", color: "var(--warn)"}});
+  const bannerSpan = m("span", {class: tableNotice, style: {color: "var(--warn)"}});
   setDisplay(el_edits, false);
   setDisplay(bannerSpan, false);
 
@@ -888,14 +853,12 @@ export default function(
   loadSchema();
 
   const dataTab = m("div", {class: "h100", style: {display: "flex", flexDirection: "column"}},
-    el_filter.el,
-    m("div", {style: {display: "flex", gap: "1em", alignItems: "center"}},
-      prevButton.el,
-      infoSpan,
-      nextButton.el,
-      bannerSpan,
-      el_edits,
+    m("div", {class: tableBar},
+      el_filter.el,
+      m("div", {class: pagination}, prevButton.el, infoSpan, nextButton.el),
     ),
+    bannerSpan,
+    el_edits,
     NScrollbar(dataTable.el),
   );
 
