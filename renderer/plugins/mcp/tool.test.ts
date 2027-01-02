@@ -18,6 +18,7 @@ test("MCP tool errors keep the returned content and do not report success", asyn
     });
     const buttons = Array.from(element.querySelectorAll("button"));
     expect(buttons.some(el => el.textContent === "Result")).toBe(false);
+    expect(element.querySelector("hr")?.style.cursor).toBe("col-resize");
     const button = buttons.find(el => el.textContent.endsWith("Call tool"));
     const rendered = new Promise<void>(resolve => {
       const observer = new MutationObserver(() => {
