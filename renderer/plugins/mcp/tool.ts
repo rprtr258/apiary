@@ -189,7 +189,7 @@ export default function ToolViewer(
     {name: "Schema", elem: mcpText(JSON.stringify(schema, null, 2), true)},
     ...(item.description === "" ? [] : [{name: "Description", elem: mcpText(item.description)}]),
   ]});
-  const split = NSplit(request, result, {direction: "vertical", sizes: ["45fr", "55fr"]});
+  const split = NSplit(request, result, {direction: "horizontal", sizes: ["45fr", "55fr"]});
   unmounts.push(() => split.unmount());
   el.replaceChildren(mcpFrame(sourceID, prompt ? "prompts/get" : "tools/call", item.name, sendButton.el, split.element));
 
