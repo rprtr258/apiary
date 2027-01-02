@@ -7,7 +7,7 @@ import {NSelect} from "./input_select.ts";
 type Auth = Pick<HTTPRequest, "headers" | "authMethod">;
 type Method = NonNullable<Auth["authMethod"]>["type"] | "none";
 const labels: Record<Method, string> = {
-  none: "None", bearer: "Bearer token", basic: "Basic", apikey: "API key", custom: "Custom",
+  none: "None", bearer: "Bearer token", basic: "Basic", apikey: "API key",
 };
 const form = css("display: grid; gap: 8px; padding: 12px;", {
   " label": "display: grid; grid-template-columns: 102px minmax(0, 1fr); align-items: center; gap: 10px; color: var(--faint);",
@@ -43,7 +43,7 @@ function basicCredentials(value: string) {
     if (colon >= 0)
       return {username: text.slice(0, colon), password: text.slice(colon + 1)};
   } catch {
-    // Keep an unrecognized Authorization value editable verbatim.
+    // Unrecognized Authorization values stay in Headers.
   }
   return undefined;
 }
@@ -53,13 +53,15 @@ export function HTTPAuth(request: Auth, update: (auth: Auth) => void): HTMLEleme
   const index = request.headers.findIndex(h => matches(h, key));
   const value = index < 0 ? "" : request.headers[index].value;
   const basic = basicCredentials(value);
-  const initial: Method = request.authMethod?.type ??
-    (value === "" ? "none" : basic !== undefined ? "basic" : /^Bearer +/i.test(value) ? "bearer" : "custom");
+  const saved = request.authMethod?.type;
+  const initial = saved === "apikey" || saved === "basic" || saved === "bearer" ? saved :
+    value === "" ? "none" : basic !== undefined ? "basic" : /^Bearer +/i.test(value) ? "bearer" : undefined;
   const other = request.headers.filter(h => !matches(h, key));
   const fields = m("div", {style: {display: "contents"}});
   const error = m("div", {role: "alert"});
   const method = NSelect<Method>({
-    label: labels[initial],
+    label: initial === undefined ? undefined : labels[initial],
+    placeholder: initial === undefined ? "Set in Headers" : undefined,
     options: (Object.keys(labels) as Method[]).map(type => ({label: labels[type], value: type})),
     on: {update: type => render(type, true)},
   });
@@ -128,13 +130,11 @@ export function HTTPAuth(request: Auth, update: (auth: Auth) => void): HTMLEleme
       token = token.replace(/^Bearer +/i, "");
       field("Token", token, text => {token = text.replace(/^Bearer +/i, ""); apply();}, true);
       break;
-    case "custom":
-      field("Authorization", token, text => {token = text; apply();}, true);
-      break;
     }
     if (changed)
       apply();
   }
-  render(initial, false);
+  if (initial !== undefined)
+    render(initial, false);
   return m("div", {class: form}, m("label", {}, "Authentication", method.el), fields, error);
 }

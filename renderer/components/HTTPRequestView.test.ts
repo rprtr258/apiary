@@ -112,9 +112,11 @@ describe("HTTP request", () => {
       select("Headers");
       edit(host.querySelector("input[placeholder='Value']") as HTMLInputElement, "Basic malformed");
       select("Auth");
-      expect(field(host, "Authorization").value).toBe("Basic malformed");
-      edit(field(host, "Authorization"), "Custom test");
-      expect(current().headers[0].value).toBe("Custom test");
+      expect(current().headers[0].value).toBe("Basic malformed");
+      const method = host.querySelector("label select") as HTMLSelectElement;
+      expect(method.options[method.selectedIndex].textContent).toBe("Set in Headers");
+      select("Headers");
+      expect((host.querySelector("input[placeholder='Value']") as HTMLInputElement).value).toBe("Basic malformed");
     } finally {
       view.unmount();
     }
@@ -183,7 +185,7 @@ describe("HTTP request", () => {
     const {view, select, current, host} = setup([{key: "Authorization", value: "a"}, {key: "authorization", value: "b"}]);
     try {
       select("Auth");
-      edit(field(host, "Authorization"), "");
+      setAuth(host, "None");
       expect(current().headers).toEqual([]);
     } finally {
       view.unmount();
