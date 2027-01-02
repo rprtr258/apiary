@@ -1,8 +1,9 @@
 import {requireNonNull} from "@/shared.ts";
-import {describe, test, expect, mock, beforeEach} from "bun:test";
+import {describe, test, expect, mock, beforeEach, spyOn} from "bun:test";
 import * as t from "@/types.ts";
 import {Create, CreateDraft, Delete, DeleteDir, Duplicate, HTTPSource, List, Move, Rename, resolveSQLRequest} from "./api.ts";
 import {load, setDBPath, flushSave} from "./db.ts";
+import * as http from "./database/http.ts";
 import v2 from "./db.v2.ts";
 
 // In-memory filesystem so load()/save() round-trip without touching disk.
@@ -105,6 +106,16 @@ describe("HTTPSource.GenerateExampleRequest", () => {
         },
       },
     }));
+  });
+
+  test("an explicitly cleared header list overrides endpoint defaults", async () => {
+    const send = spyOn(http, "send").mockResolvedValue({code: 200, body: "", headers: []});
+    try {
+      await HTTPSource.PerformVirtualEndpoint("src", {method: "GET", path: "/pets"}, {headers: []});
+      expect(send.mock.calls[0][0].headers).toEqual([]);
+    } finally {
+      send.mockRestore();
+    }
   });
 
   test("throws for endpoint missing from the schema", async () => {
