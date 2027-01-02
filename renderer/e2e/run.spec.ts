@@ -81,6 +81,21 @@ test("HTTP auth switches on the wire and preserves the API key name on reopen", 
   expect(empty["x-example"]).toBeUndefined();
 });
 
+test("copy buttons overlay both HTTP editors without reserving a column", async ({page, openRequest}) => {
+  await openRequest("copy-overlay");
+  await page.getByRole("button", {name: "Send"}).click();
+  const buttons = page.getByRole("button", {name: "Copy", exact: true});
+  await expect(buttons).toHaveCount(2);
+  for (const button of await buttons.all()) {
+    const pane = button.locator("..");
+    const editor = pane.locator(".cm-scroller");
+    const bounds = await pane.boundingBox();
+    const scroller = await editor.boundingBox();
+    expect(scroller?.width).toBe(bounds?.width);
+    await button.click({trial: true});
+  }
+});
+
 test("ctrl+enter performs the current request", async ({page, openRequest}) => {
   const errors = useErrors(page);
 
