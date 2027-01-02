@@ -43,12 +43,13 @@ Add query parameters in the parameters tab. Parameters are automatically appende
 
 ### Authentication
 
-Supported authentication methods:
-- **None**: No authentication
-- **Basic**: Username and password
-- **Bearer Token**: JWT or API tokens
-- **OAuth 2.0**: Client credentials flow
-- **API Key**: Key in header or query parameter
+Choose a method in **Auth**. Changes appear in **Headers** and the **cURL** preview.
+
+- **None** removes the header managed by Auth.
+- **Bearer token** takes an access token and adds the Bearer prefix.
+- **Basic** takes a username and password.
+- **API key** takes a header name and value. The default name is `X-API-Key`.
+- **Custom** lets you enter the entire Authorization header value.
 
 ### Import from cURL
 

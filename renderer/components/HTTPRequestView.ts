@@ -5,6 +5,7 @@ import {formatSize, m, Signal, signal} from "../lib/utils.ts";
 import notification from "../lib/notification.ts";
 import {glyph} from "./icons.ts";
 import NButton from "./button.ts";
+import {HTTPAuth, editHeaders} from "./HTTPAuth.ts";
 import {NSelect} from "./input_select.ts";
 import {NInputGroup, NInput} from "./input.ts";
 import {NTabs, NSplit} from "./layout.ts";
@@ -23,7 +24,6 @@ const stats = css("display:flex; align-items:center; gap:8px; padding:0 10px; wh
   " span:first-child": "padding:1px 5px; border-radius:2px; font-weight:600; background:color-mix(in srgb, currentColor 10%, transparent);",
 });
 const pre = css("height:100%; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; box-sizing:border-box; font:13px/1.55 var(--mono);");
-const auth = css("display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:12px; padding:12px;");
 
 export function httpToCurl({url, method, body, headers}: t.HTTPRequest): string {
   const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
@@ -329,19 +329,7 @@ export default function HTTPRequestView(
       }
 
       const headerList = m("div", {});
-      const isAuth = (h: t.KV) => h.key.toLowerCase() === "authorization";
-      const authorization = () => currentRequest.headers.find(isAuth);
-      const authInput = NInput({
-        placeholder: "Bearer …",
-        on: {update: value => {
-          const header = authorization();
-          const headers = currentRequest.headers.flatMap(h => !isAuth(h) ? [h] : h === header && value !== "" ? [{...h, value}] : []);
-          if (header === undefined && value !== "")
-            headers.push({key: "Authorization", value});
-          updateRequest({headers});
-          headerList.replaceChildren();
-        }},
-      }).el;
+      const auth = m("div", {});
       requestTabs.push({
         name: "Headers",
         style: {overflow: "auto"},
@@ -350,14 +338,25 @@ export default function HTTPRequestView(
           if (headerList.firstChild === null) {
             headerList.append(ParamsList({
               value: currentRequest.headers.map(h => ({...h})),
-              on: {update: headers => updateRequest({headers: headers.map(h => ({...h}))})},
+              on: {update: headers => {
+                updateRequest(editHeaders(currentRequest, headers.map(h => ({...h}))));
+                auth.replaceChildren();
+              }},
             }));
           }
         },
       }, {
         name: "Auth",
-        elem: m("label", {class: auth}, "Authorization", authInput),
-        onSelect: () => {authInput.value = authorization()?.value ?? "";},
+        elem: auth,
+        style: {overflow: "auto"},
+        onSelect: () => {
+          if (auth.firstChild === null) {
+            auth.append(HTTPAuth(currentRequest, patch => {
+              updateRequest(patch);
+              headerList.replaceChildren();
+            }));
+          }
+        },
       }, {
         name: "cURL",
         elem: NCopyable(curl, () => curl.textContent),

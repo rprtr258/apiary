@@ -107,6 +107,8 @@ export type HTTPRequest = {
   method: string,
   body: string,
   headers: KV[],
+  // Credentials live only in headers. The editor also needs to remember empty fields and custom API key names.
+  authMethod?: {type: "basic" | "bearer" | "custom"} | {type: "apikey", key: string},
 };
 
 export type HTTPResponse = {

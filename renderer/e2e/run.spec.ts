@@ -9,6 +9,7 @@ type Fixtures = {
   // the main process, so Playwright routing cannot intercept it, and an
   // external host would make these tests flaky.
   url: string,
+  received: http.IncomingHttpHeaders[],
   // HTTP request pointed at the local server, opened with focus back on the
   // tab header so global shortcuts reach App.ts (they are ignored when
   // targeted at an input).
@@ -16,8 +17,10 @@ type Fixtures = {
 };
 
 const test = base.extend<Fixtures>({
-  url: async ({}, use) => {
-    const server = http.createServer((_req, res) => {
+  received: async ({}, use) => {await use([]);},
+  url: async ({received}, use) => {
+    const server = http.createServer((req, res) => {
+      received.push(req.headers);
       res.writeHead(200, {"content-type": "application/json"});
       res.end(JSON.stringify({ok: true}));
     });
@@ -43,6 +46,39 @@ function useErrors(page: Page): string[] {
   });
   return errors;
 }
+
+test("HTTP auth switches on the wire and preserves the API key name on reopen", async ({page, openRequest, received}) => {
+  await openRequest("http-auth");
+  const authTab = page.getByRole("button", {name: "Auth", exact: true});
+  const method = page.getByLabel("Authentication");
+  const send = async () => {
+    const index = received.length;
+    await page.getByRole("button", {name: /Send/}).click();
+    await expect.poll(() => received.length).toBe(index + 1);
+    return received[index];
+  };
+  await authTab.click();
+  await method.selectOption({label: "Bearer token"});
+  await page.getByLabel("Token", {exact: true}).fill("example");
+  expect((await send()).authorization).toBe("Bearer example");
+  await method.selectOption({label: "Basic"});
+  await page.getByLabel("Username").fill("user");
+  await page.getByLabel("Password").fill("pass");
+  expect((await send()).authorization).toBe("Basic dXNlcjpwYXNz");
+  await method.selectOption({label: "API key"});
+  await page.getByLabel("Key name").fill("X-Example");
+  await page.getByLabel("Key value").fill("example");
+  const apiKey = await send();
+  expect(apiKey.authorization).toBeUndefined();
+  expect(apiKey["x-example"]).toBe("example");
+  await page.reload();
+  await authTab.click();
+  await expect(page.getByLabel("Key name")).toHaveValue("X-Example");
+  await method.selectOption({label: "None"});
+  const empty = await send();
+  expect(empty.authorization).toBeUndefined();
+  expect(empty["x-example"]).toBeUndefined();
+});
 
 test("ctrl+enter performs the current request", async ({page, openRequest}) => {
   const errors = useErrors(page);

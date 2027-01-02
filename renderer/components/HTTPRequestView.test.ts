@@ -4,12 +4,12 @@ import {HTTPRequest, Kind} from "@/types.ts";
 import HTTPRequestView, {httpToCurl} from "./HTTPRequestView.ts";
 import {signal} from "../lib/utils.ts";
 
-function setup(headers: HTTPRequest["headers"] = [{key: "X-Test", value: "kept"}]) {
+function setup(headers: HTTPRequest["headers"] = [{key: "X-Test", value: "kept"}], authMethod?: HTTPRequest["authMethod"]) {
   const request: HTTPRequest = {
     method: "POST",
     url: "https://example.test/items?tag=one&tag=two#anchor",
     body: "{\"value\":1}",
-    headers,
+    headers, authMethod,
   };
   const host = document.createElement("div");
   const showRequest = signal(true);
@@ -42,7 +42,84 @@ function edit(input: HTMLInputElement, value: string): void {
   input.dispatchEvent(new Event("input", {bubbles: true}));
 }
 
+function field(host: HTMLElement, label: string) {
+  const row = Array.from(host.querySelectorAll("label")).find(el => el.firstChild?.textContent === label);
+  return row?.querySelector("input") as HTMLInputElement;
+}
+
+function setAuth(host: HTMLElement, label: string) {
+  const select = host.querySelector("label select") as HTMLSelectElement;
+  select.selectedIndex = Array.from(select.options).findIndex(o => o.textContent === label);
+  select.dispatchEvent(new Event("change"));
+}
+
 describe("HTTP request", () => {
+  test("switching authentication replaces the managed header and retains unrelated headers", () => {
+    const {view, select, current, host} = setup();
+    try {
+      select("Auth");
+      setAuth(host, "Bearer token");
+      edit(field(host, "Token"), "test-token");
+      expect(current().headers[1].value).toBe("Bearer test-token");
+      setAuth(host, "Basic");
+      expect(current().headers).toHaveLength(1);
+      edit(field(host, "Username"), "юзер");
+      edit(field(host, "Password"), "abc:123");
+      expect(current().headers[1].value).toBe("Basic " + Buffer.from("юзер:abc:123").toString("base64"));
+      const reopened = setup(current().headers, current().authMethod);
+      try {
+        reopened.select("Auth");
+        expect(field(reopened.host, "Username").value).toBe("юзер");
+        expect(field(reopened.host, "Password").value).toBe("abc:123");
+      } finally {
+        reopened.view.unmount();
+      }
+      setAuth(host, "API key");
+      edit(field(host, "Key value"), "example");
+      edit(field(host, "Key name"), "X-Client-Key");
+      expect(current().headers).toEqual([{key: "X-Test", value: "kept"}, {key: "X-Client-Key", value: "example"}]);
+      setAuth(host, "None");
+      expect(current().headers).toEqual([{key: "X-Test", value: "kept"}]);
+      expect(httpToCurl(current())).not.toContain("X-Client-Key");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test("API key names cannot overwrite unrelated headers", () => {
+    const {view, select, current, host} = setup();
+    try {
+      select("Auth");
+      setAuth(host, "API key");
+      edit(field(host, "Key value"), "secret");
+      edit(field(host, "Key name"), "x-test");
+      expect(host.textContent).toContain("Header already exists");
+      expect(current().headers).toEqual([{key: "X-Test", value: "kept"}]);
+      expect(current().authMethod).toBeUndefined();
+      edit(field(host, "Key name"), "X-Key");
+      expect(current().headers[1]).toEqual({key: "X-Key", value: "secret"});
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test("Auth follows manual changes to the Authorization scheme", () => {
+    const {view, select, current, host} = setup([{key: "authorization", value: "Bearer token"}]);
+    try {
+      select("Auth");
+      expect(field(host, "Token").value).toBe("token");
+      edit(field(host, "Token"), "changed");
+      select("Headers");
+      edit(host.querySelector("input[placeholder='Value']") as HTMLInputElement, "Basic malformed");
+      select("Auth");
+      expect(field(host, "Authorization").value).toBe("Basic malformed");
+      edit(field(host, "Authorization"), "Custom test");
+      expect(current().headers[0].value).toBe("Custom test");
+    } finally {
+      view.unmount();
+    }
+  });
+
   test("method changes preserve the body and editor", () => {
     const {view, host, current, showRequest} = setup();
     try {
@@ -106,7 +183,7 @@ describe("HTTP request", () => {
     const {view, select, current, host} = setup([{key: "Authorization", value: "a"}, {key: "authorization", value: "b"}]);
     try {
       select("Auth");
-      edit(host.querySelector("input[placeholder='Bearer …']") as HTMLInputElement, "");
+      edit(field(host, "Authorization"), "");
       expect(current().headers).toEqual([]);
     } finally {
       view.unmount();
@@ -136,7 +213,8 @@ describe("HTTP request", () => {
     try {
       select("Headers");
       select("Auth");
-      edit(host.querySelector(`input[placeholder="Bearer …"]`) as HTMLInputElement, "Bearer one's");
+      setAuth(host, "Bearer token");
+      edit(field(host, "Token"), "one's");
       select("Headers");
       const values = host.querySelectorAll<HTMLInputElement>(`input[placeholder="Value"]`);
       expect(values[0].value).toBe("kept");
